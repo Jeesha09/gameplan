@@ -13,7 +13,7 @@ from gameplan.gameplan.doctype.gp_unread_record.gp_unread_record import GPUnread
 from gameplan.realtime import UNREAD_COUNTS_CHANGED
 from gameplan.tests.base import GameplanTestCase
 from gameplan.tests.fixtures import create_community, create_discussion, create_member, create_space
-from gameplan.visibility import VISIBILITY_MEMBER_ACCESS
+from gameplan.visibility import VISIBILITY_GENERAL, VISIBILITY_MEMBER_ACCESS
 
 
 def unread_count_events(publish_realtime):
@@ -492,8 +492,8 @@ class TestUnreadRecordLifecycle(GameplanTestCase):
 		self.assertEqual(len(self.records_for(self.second_member, discussion)), 1)
 		self.assertEqual(len(self.records_for(self.reader, discussion)), 1)
 
-	def test_an_open_space_only_marks_people_who_joined_it_unread(self):
-		self.space.is_private = 0
+	def test_an_open_space_marks_only_its_members_and_guests_unread(self):
+		self.space.visibility = VISIBILITY_GENERAL
 		self.space.save(ignore_permissions=True)
 		passerby = create_member("unread_passerby@example.com", "Unread Passerby")
 
