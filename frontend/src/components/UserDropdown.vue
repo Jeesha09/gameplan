@@ -21,6 +21,7 @@ import { useUser } from '@/data/users'
 import { session } from '@/data/session'
 import { useTheme } from '@/utils/useTheme'
 import { isAnonymousVisitor, loginUrl, signupEnabled, signupUrl } from '@/utils/publicAccess'
+import { tasksAndPagesEnabled } from '@/data/tasksAndPages'
 
 const user = useUser()
 const { currentTheme, setTheme } = useTheme()
@@ -51,12 +52,14 @@ const dropdownItems = computed(() => [
     label: 'Tasks',
     condition: () => !isAnonymousVisitor(),
     route: { name: 'MyTasks' },
+    condition: () => tasksAndPagesEnabled.value,
   },
   {
     icon: 'lucide-files',
     label: 'Pages',
     condition: () => !isAnonymousVisitor(),
     route: { name: 'MyPages' },
+    condition: () => tasksAndPagesEnabled.value,
   },
   {
     icon: 'lucide-clipboard-check',

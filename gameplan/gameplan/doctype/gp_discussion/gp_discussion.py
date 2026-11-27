@@ -25,6 +25,7 @@ from gameplan.notifications.resolver import (
 	subscribe_on_participation,
 )
 from gameplan.permissions import can_highlight_comment, content_has_permission, discussion_query_conditions
+from gameplan.poll_blocks import insert_poll, sync_poll_block
 from gameplan.public_payload import for_viewer
 from gameplan.search_sqlite import enqueue_comment_reindex_on_move
 from gameplan.utils import (
@@ -35,6 +36,9 @@ from gameplan.utils import (
 )
 from gameplan.utils.document import with_stored_document
 from gameplan.visibility import is_anonymous_eligible_space, require_admin_to_publish
+
+# A poll posted on its own in the thread, not one inside a reply or the opening post.
+THREAD_POLLS = {"comment": ("is", "not set"), "opening_post": 0}
 
 
 class GPDiscussion(
@@ -89,9 +93,10 @@ class GPDiscussion(
 		else:
 			d.last_unread_comment = "first_post"
 
+		# Not THREAD_POLLS: unread polls also include comment polls.
 		polls = frappe.db.get_all(
 			"GP Poll",
-			filters={"discussion": str(self.name), "creation": (">", last_visit)},
+			filters={"discussion": str(self.name), "opening_post": 0, "creation": (">", last_visit)},
 			order_by="creation asc",
 			limit=1,
 			pluck="name",
@@ -145,6 +150,21 @@ class GPDiscussion(
 		self.attach_files_in_content()
 		self.sync_unread_records_on_move()
 		enqueue_comment_reindex_on_move(self)
+		self.sync_poll()
+
+	def sync_poll(self):
+		"""Create, keep or remove the poll written into the opening post."""
+		if not self.has_value_changed("content"):
+			return
+		sync_poll_block(
+			self,
+			self.opening_post_poll(),
+			lambda draft: insert_poll(draft, discussion=self.name, opening_post=1),
+			_("A discussion's opening post can only have one poll"),
+		)
+
+	def opening_post_poll(self):
+		return frappe.db.get_value("GP Poll", {"discussion": self.name, "opening_post": 1})
 
 	def sync_unread_records_on_move(self):
 		# When a discussion moves to another space, realign its unread records so the count
@@ -564,7 +584,7 @@ class GPDiscussion(
 		last_comment = get_last_post(
 			"GP Comment", {"reference_doctype": self.doctype, "reference_name": str(self.name)}
 		)
-		last_poll = get_last_post("GP Poll", {"discussion": str(self.name), "comment": ("is", "not set")})
+		last_poll = get_last_post("GP Poll", THREAD_POLLS | {"discussion": str(self.name)})
 
 		if last_comment and last_poll:
 			latest = last_comment if last_comment.creation > last_poll.creation else last_poll
@@ -587,7 +607,7 @@ class GPDiscussion(
 		comments_count = frappe.db.count(
 			"GP Comment", {"reference_doctype": self.doctype, "reference_name": str(self.name)}
 		)
-		polls_count = frappe.db.count("GP Poll", {"discussion": str(self.name), "comment": ("is", "not set")})
+		polls_count = frappe.db.count("GP Poll", THREAD_POLLS | {"discussion": str(self.name)})
 		self.comments_count = comments_count + polls_count
 
 	def update_discussions_count(self):

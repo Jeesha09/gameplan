@@ -137,6 +137,13 @@
                 @select="setNotificationState"
               />
               <template v-if="editingPost">
+                <Button
+                  v-if="canAddPostPoll"
+                  icon-left="lucide-bar-chart-2"
+                  label="Poll"
+                  variant="ghost"
+                  @click="addPostPoll"
+                />
                 <Button label="Discard" @click="cancelEdit" />
                 <Button
                   variant="solid"
@@ -453,6 +460,7 @@ import {
   nextTick,
   onMounted,
   onBeforeUnmount,
+  provide,
   reactive,
   watch,
   useTemplateRef,
@@ -471,6 +479,7 @@ import {
   Switch,
   dialog,
   toast,
+  useList,
 } from 'frappe-ui'
 import { until, useEventListener, useIntersectionObserver } from '@vueuse/core'
 import type { Editor } from '@tiptap/vue-3'
@@ -526,6 +535,15 @@ import {
   canMoveContentToSpace,
 } from '@/utils/permissions'
 import { captureError } from '@/utils/errorReporting'
+import type { GPPoll } from '@/types/doctypes'
+import {
+  POLL_FIELDS,
+  isPollDraftReady,
+  contentHasPoll,
+  pollDraftInContent,
+  postedPollInContent,
+  threadPollsKey,
+} from '@/components/PollBlock/poll-draft'
 import { useCommandPaletteCommands } from './CommandPalette/registry'
 import { useOwnedRouteWrites } from '@/composables/useOwnedRouteWrites'
 import { isAnonymousVisitor } from '@/utils/publicAccess'
@@ -658,6 +676,21 @@ const showSlowMode = ref(false)
 const showRevisionsDialog = ref(false)
 const showBacklinksDialog = ref(false)
 const discussionContainer = ref<HTMLElement | null>(null)
+
+// The poll written into the opening post. The thread's polls come from CommentsArea; this
+// one renders inside the post, so the post's own editor needs it provided here.
+const openingPolls = useList<GPPoll>({
+  doctype: 'GP Poll',
+  fields: POLL_FIELDS,
+  filters: { discussion: props.postId, opening_post: 1 },
+  limit: 1,
+  transform: (data) => data.map((d) => ({ ...d, doctype: 'GP Poll' })),
+})
+provide(threadPollsKey, {
+  polls: openingPolls,
+  space: () => space.value,
+  readOnlyMode: () => props.readOnlyMode,
+})
 
 // While the post is being edited, its title/body live in an auto-saved draft instead of
 // being mutated on discussion.doc directly. The draft survives reloads and navigation, and
@@ -843,11 +876,24 @@ function moveToSpace() {
 
 // A post needs both halves: saving an empty body over a real one leaves a post that renders
 // as a blank page for everyone, with no way back except the revision history.
+const postPollDraft = computed(() => pollDraftInContent(postDraftData.value?.content))
 const canSavePost = computed(
   () =>
     Boolean(postDraftData.value?.title?.trim()) &&
-    !isEditorContentEmpty(postDraftData.value?.content),
+    !isEditorContentEmpty(postDraftData.value?.content) &&
+    (!postPollDraft.value || isPollDraftReady(postPollDraft.value)),
 )
+// Only the author adds a poll to their post, as in a reply, and a post holds one.
+const canAddPostPoll = computed(
+  () =>
+    discussion.doc?.owner === useSessionUser().name &&
+    !contentHasPoll(postDraftData.value?.content),
+)
+
+// The header button takes focus off the text, so the poll goes at the end of the post.
+function addPostPoll() {
+  postEditor.value?.editor?.chain().focus('end').insertPollBlock().run()
+}
 
 // Read content from the editor's own serializer rather than discussion.doc.content:
 // the editor re-normalizes HTML on load and writes it back, so the stored value
@@ -916,8 +962,24 @@ function cancelEdit() {
   }
 }
 
-async function updatePost() {
+function updatePost() {
   if (!editingPost.value || !canSavePost.value || savingWatchedEdit.value || refuseOffline()) return
+  // Saving without the poll block deletes the poll and its votes, and a stray Backspace is
+  // enough to remove the block, so ask first, as editing a reply does.
+  const poll = postedPollInContent(discussion.doc?.content)
+  if (poll && postedPollInContent(postDraftData.value?.content) !== poll) {
+    dialog.danger({
+      title: 'Remove poll',
+      message: 'Saving this post deletes its poll and all its votes. This cannot be undone.',
+      confirmLabel: 'Remove poll',
+      onConfirm: savePost,
+    })
+    return
+  }
+  savePost()
+}
+
+async function savePost() {
   postDiscardError.value = null
   savingWatchedEdit.value = true
   try {

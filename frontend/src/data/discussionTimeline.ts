@@ -35,6 +35,7 @@ export const POLL_FIELDS: Fields<GPPoll> = [
   'owner',
   'stopped_at',
   'comment',
+  'opening_post',
   { options: ['name', 'title', 'idx', 'percentage'] },
   { votes: ['user', 'option'] },
 ]

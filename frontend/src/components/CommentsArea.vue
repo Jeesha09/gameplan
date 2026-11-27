@@ -543,8 +543,10 @@ const polls = useList<GPPoll>({
   url: publicListUrl('GP Poll'),
   cacheKey: isAnonymousVisitor() ? undefined : pollsCacheKey(props.name),
   fields: POLL_FIELDS,
+  // The opening post's poll renders inside the post (DiscussionView), not in the thread.
   filters: () => ({
     discussion: props.name,
+    opening_post: 0,
     comment: isAnonymousVisitor() ? ['is', 'not set'] : undefined,
   }),
   orderBy: 'creation asc, name asc',

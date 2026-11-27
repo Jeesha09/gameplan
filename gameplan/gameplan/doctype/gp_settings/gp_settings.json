@@ -26,6 +26,7 @@
   "direct_message_role",
   "everyone_mention_role",
   "search_enabled",
+  "enable_tasks_and_pages",
   "unsplash_access_key"
  ],
  "fields": [
@@ -136,6 +137,13 @@
    "label": "Search"
   },
   {
+   "default": "0",
+   "description": "Show Tasks and Pages in every space and in the menus. Tasks and Pages are deprecated and will be removed soon.",
+   "fieldname": "enable_tasks_and_pages",
+   "fieldtype": "Check",
+   "label": "Enable Tasks and Pages"
+  },
+  {
    "fieldname": "unsplash_access_key",
    "fieldtype": "Password",
    "label": "Unsplash access key"
@@ -152,7 +160,7 @@
  "index_web_pages_for_search": 0,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-20 14:00:00.000000",
+ "modified": "2026-11-27 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gameplan",
  "name": "GP Settings",

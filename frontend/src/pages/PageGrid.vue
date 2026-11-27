@@ -95,6 +95,7 @@ const props = defineProps<{
   listOptions: {
     filters: UseListOptions<GPPage>['filters']
     orderBy?: UseListOptions<GPPage>['orderBy']
+    limit?: UseListOptions<GPPage>['limit']
   }
   readOnly?: boolean
 }>()
@@ -110,6 +111,7 @@ const pages = useList<Page>({
   filters: props.listOptions.filters,
   orderBy: props.listOptions.orderBy,
   // Keyed on the resolved filters, like TaskList: a getter would stringify to `{}`.
+  limit: props.listOptions.limit,
   cacheKey: ['Pages', toValue(props.listOptions.filters) ?? {}],
 })
 const loadFailure = useLoadFailure(pages, 'pages')

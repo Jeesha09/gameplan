@@ -1,6 +1,7 @@
 import { computed, MaybeRefOrGetter, ref, toValue, watch } from 'vue'
 import { call, dialog, toast, useCall, useDoctype, useList } from 'frappe-ui'
 import { GPProject, GPMember } from '@/types/doctypes'
+import { reloadDiscussionLists } from './discussions'
 import { getProjectUnreadCount, markSpacesAsRead } from './unreadCount'
 import { useSessionUser } from './users'
 import {
@@ -321,6 +322,8 @@ export function markAllAsRead(spaceIds: string[], groupTitle: string) {
     confirmLabel: 'Mark all as read',
     onConfirm: async () => {
       await markSpacesAsRead(spaceIds)
+      // The rows carry their own read state, so an open Unread feed would keep them.
+      reloadDiscussionLists()
     },
   })
 }

@@ -63,6 +63,9 @@ def get_boot():
 			# Shows the Badges pages and profile tab. Turning badges on or off takes a reload.
 			"badges_enabled": badges_enabled(),
 			"site_settings": boot_settings(),
+			"enable_tasks_and_pages": bool(
+				frappe.db.get_single_value("GP Settings", "enable_tasks_and_pages")
+			),
 		}
 	)
 

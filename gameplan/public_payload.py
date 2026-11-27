@@ -82,6 +82,7 @@ PUBLIC_FIELDS = {
 		"anonymous",
 		"discussion",
 		"comment",
+		"opening_post",
 		"total_votes",
 		"stopped_at",
 	},
