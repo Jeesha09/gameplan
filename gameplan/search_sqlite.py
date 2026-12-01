@@ -21,7 +21,7 @@ from frappe.search.sqlite_search import (
 	SQLiteSearch,
 	SQLiteSearchIndexMissingError,
 )
-from frappe.utils import cint, cstr, escape_html, flt, get_datetime
+from frappe.utils import cint, cstr, escape_html, get_datetime
 
 import gameplan
 from gameplan.gameplan.doctype.gp_discussion.api import SORT_DIRECTIONS
@@ -35,8 +35,6 @@ SORT_COLUMNS = {
 	"comments_count": "comments_count",
 }
 DEFAULT_SORT_BY = "last_post_at desc"
-DATE_SORT_COLUMNS = frozenset({"modified", "creation"})
-SECONDS_PER_DAY = 86400
 CONTENT_PREVIEW_LENGTH = 300
 # Fields the search page can filter on. Any other key is refused.
 SEARCH_FILTER_FIELDS = frozenset({"owner", "project", "team", "doctype", "tags"})
@@ -422,7 +420,8 @@ class GameplanSearch(SQLiteSearch):
 
 			if query:
 				response = super().search(query, title_only, filters)
-			elif not self._has_filters(filters):
+			elif not self._has_filters(filters) and not self._sort[0]:
+				# With no query, a filter or an explicit sort browses; neither returns nothing.
 				return self._empty_search_result(title_only, filters)
 			else:
 				if not self._sort[0]:
@@ -442,11 +441,31 @@ class GameplanSearch(SQLiteSearch):
 				from gameplan.watched_word_payload import clean
 
 				response["results"] = clean(response["results"])
-			self._add_reference_titles(response["results"])
-			return response
 		finally:
 			del self._requested_projects
 			del self._sort
+		self._add_reference_titles(response.get("results", []))
+		return response
+
+	def _add_reference_titles(self, results):
+		"""Set `reference_title` on comment results: the title of the post the comment is on."""
+		names_by_doctype = {}
+		for row in results:
+			if row.get("doctype") == "GP Comment" and row.get("reference_doctype"):
+				names_by_doctype.setdefault(row["reference_doctype"], set()).add(row["reference_name"])
+
+		titles = {}
+		for doctype, names in names_by_doctype.items():
+			# Results are already limited to spaces the user can see, so their parents are too.
+			for name, title in frappe.get_all(
+				doctype, filters={"name": ("in", list(names))}, fields=["name", "title"], as_list=True
+			):
+				titles[(doctype, cstr(name))] = title
+
+		for row in results:
+			key = (row.get("reference_doctype"), cstr(row.get("reference_name")))
+			if key in titles:
+				row["reference_title"] = titles[key]
 
 	def _has_filters(self, filters):
 		return any((filters or {}).values())
@@ -508,7 +527,10 @@ class GameplanSearch(SQLiteSearch):
 		params.extend(filter_params)
 
 		if sort_column:
+			# Strict order by the sort column; relevance only breaks ties.
 			order_by = f"CAST({sort_column} AS REAL) {sort_direction.upper()}"
+			if fts_query:
+				order_by += ", bm25_score"
 			params.append(MAX_SEARCH_RESULTS)
 		else:
 			order_by = "bm25_score"
@@ -526,11 +548,9 @@ class GameplanSearch(SQLiteSearch):
 
 	def _process_search_results(self, raw_results, query):
 		results = super()._process_search_results(raw_results, query)
-		sort_column, sort_direction = getattr(self, "_sort", (None, None))
-		if sort_column:
-			descending = sort_direction == "desc"
-			by_day = bool(query) and sort_column in DATE_SORT_COLUMNS
-			results.sort(key=lambda result: self._sort_key(result, sort_column, descending, by_day))
+		if getattr(self, "_sort", (None, None))[0]:
+			# The parent reorders by relevance; keep the SQL order instead.
+			results.sort(key=lambda result: result["original_rank"])
 			for rank, result in enumerate(results, 1):
 				result["modified_rank"] = rank
 		for result in results:
@@ -541,13 +561,6 @@ class GameplanSearch(SQLiteSearch):
 
 	def _escape_marked(self, text):
 		return escape_html(cstr(text)).replace(MARK_START, "<mark>").replace(MARK_END, "</mark>")
-
-	def _sort_key(self, result, sort_column, descending, by_day):
-		value = flt(result.get(sort_column))
-		sign = -1 if descending else 1
-		if by_day:
-			return (sign * (value // SECONDS_PER_DAY), -flt(result.get("score")), sign * value)
-		return (sign * value,)
 
 	def _build_select(self, title_only, has_match):
 		select_fields = ["doc_id"]
@@ -599,26 +612,6 @@ class GameplanSearch(SQLiteSearch):
 				params.extend(values)
 
 		return conditions, params
-
-	def _add_reference_titles(self, results):
-		"""Set `reference_title` on comment results: the title of the post the comment is on."""
-		names_by_doctype = {}
-		for row in results:
-			if row.get("doctype") == "GP Comment" and row.get("reference_doctype"):
-				names_by_doctype.setdefault(row["reference_doctype"], set()).add(row["reference_name"])
-
-		titles = {}
-		for doctype, names in names_by_doctype.items():
-			# Results are already limited to spaces the user can see, so their parents are too.
-			for name, title in frappe.get_all(
-				doctype, filters={"name": ("in", list(names))}, fields=["name", "title"], as_list=True
-			):
-				titles[(doctype, cstr(name))] = title
-
-		for row in results:
-			key = (row.get("reference_doctype"), cstr(row.get("reference_name")))
-			if key in titles:
-				row["reference_title"] = titles[key]
 
 	def get_filter_options(self):
 		"""

@@ -22,7 +22,7 @@ digest mirrors the same split: `get_unread_notifications` vs `get_unread_discuss
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import cint, get_fullname
+from frappe.utils import get_fullname
 
 from gameplan.api import get_notifications, mark_all_notifications_as_read, unread_notifications
 from gameplan.gameplan.doctype.gp_notification.gp_notification import GPNotification
@@ -473,7 +473,8 @@ class TestReactionNotifications(NotificationTestCase):
 		self.assertEqual(str(poll_row.discussion), str(self.discussion.name))
 		self.assertEqual(
 			poll_row.message,
-			f"{get_fullname(self.admin.name)} and {get_fullname(self.second_member.name)} reacted to your poll",
+			f"{get_fullname(self.admin.name)} and {get_fullname(self.second_member.name)} "
+			"reacted to your poll",
 		)
 		self.assertEqual(frappe.parse_json(poll_row.reacted_by), [self.admin.name, self.second_member.name])
 		self.assertEqual(str(discussion_row.discussion), str(self.discussion.name))

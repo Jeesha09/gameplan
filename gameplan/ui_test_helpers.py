@@ -83,7 +83,7 @@ RESET_ATTEMPTS = 4
 
 
 @whitelist
-def reset(scenario=None):
+def reset(scenario: str | None = None):
 	"""Wipe Gameplan data, reset personas, optionally build a scenario. Returns its ids."""
 	for attempt in range(RESET_ATTEMPTS):
 		try:
@@ -471,7 +471,7 @@ def rebuild_search_index():
 
 
 @whitelist
-def create_invitation(email, role="Gameplan Member", projects=None):
+def create_invitation(email: str, role: str = "Gameplan Member", projects: list[str | int] | None = None):
 	"""Mint a pending GP Invitation and return its key so a spec can drive the
 	accept journey (visit /api/method/gameplan.api.accept_invitation?key=...).
 

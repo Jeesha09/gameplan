@@ -50,7 +50,6 @@
           :highlighted-reply="highlightedReply"
           @highlight="emit('highlight-comment', String(item.name))"
           @unhighlight="emit('unhighlight-comment', String(item.name))"
-          @show-highlight="emit('show-highlight')"
         />
         <Activity
           :class="[
@@ -144,7 +143,7 @@
           </p>
           <div
             v-if="closed"
-            class="flex items-center gap-2 rounded-6 bg-surface-gray-2 py-1 pl-3 pr-1 text-base text-ink-gray-6 sm:-mx-3"
+            class="flex items-center gap-2 rounded-6 bg-surface-gray-2 py-1 ps-3 pe-1 text-base text-ink-gray-6 sm:-mx-3"
             :class="{ 'py-2': !canReopen }"
           >
             <span class="lucide-lock size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
@@ -161,23 +160,23 @@
           <div v-else-if="!showCommentBox" class="sm:-mx-3">
             <button
               type="button"
-              class="flex w-full items-center rounded-6 bg-surface-elevation-2 px-2 py-2 text-left text-base text-ink-gray-5 shadow-md hover:bg-surface-elevation-3"
+              class="flex w-full items-center rounded-6 bg-surface-elevation-2 px-2 py-2 text-start text-base text-ink-gray-5 shadow-md hover:bg-surface-elevation-3"
               @click="openCommentBox"
             >
-              <UserAvatar class="mr-3" :user="$user().name" size="sm" />
+              <UserAvatar class="me-3" :user="$user().name" size="sm" />
               Add a comment
             </button>
           </div>
           <div
             v-else-if="composerMinimized"
-            class="flex cursor-pointer items-center rounded-6 bg-surface-elevation-2 py-1 pl-2 pr-1 text-left text-base text-ink-gray-5 shadow-md hover:bg-surface-elevation-3 focus:bg-surface-elevation-3 focus:outline-none sm:-mx-3"
+            class="flex cursor-pointer items-center rounded-6 bg-surface-elevation-2 py-1 ps-2 pe-1 text-start text-base text-ink-gray-5 shadow-md hover:bg-surface-elevation-3 focus:bg-surface-elevation-3 focus:outline-none sm:-mx-3"
             role="button"
             tabindex="0"
             @click="restoreComposer"
             @keydown.enter.prevent="restoreComposer"
             @keydown.space.prevent="restoreComposer"
           >
-            <UserAvatar class="mr-3" :user="$user().name" size="sm" />
+            <UserAvatar class="me-3" :user="$user().name" size="sm" />
             <span class="min-w-0 flex-1 truncate text-ink-gray-6">
               {{ minimizedLabel }}
             </span>
@@ -315,7 +314,7 @@ import { useSessionUser } from '@/data/users'
 import type { Space } from '@/data/spaces'
 import { createRequestKey } from '@/utils/requestKey'
 import { useIsMobile } from '@/utils/useIsMobile'
-import { errorText } from '@/utils'
+import { errorText, hasPendingUpload } from '@/utils'
 import {
   isPollDraftReady,
   pollDraftInContent,
@@ -398,7 +397,6 @@ const emit = defineEmits<{
   'composer-resize': []
   'highlight-comment': [comment: string]
   'unhighlight-comment': [comment: string]
-  'show-highlight': []
   'new-activity': [action: string]
   reopen: []
 }>()
@@ -636,6 +634,7 @@ const canSubmit = computed(
     !slowWait.value &&
     !postingWait.value &&
     !commentEmpty.value &&
+    !hasPendingUpload(draftData.value?.content) &&
     (!pollDraft.value || isPollDraftReady(pollDraft.value)),
 )
 

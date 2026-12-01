@@ -8,7 +8,7 @@ import frappe
 from frappe import _
 from frappe.query_builder import Case, Order
 from frappe.query_builder.functions import Count, Min
-from frappe.utils import cint, split_emails, validate_email_address
+from frappe.utils import cint, cstr, split_emails, validate_email_address
 
 import gameplan
 from gameplan.activity_counts import ACTIVITY_COUNT_FIELDS
@@ -32,7 +32,7 @@ USER_INFO_BATCH_LIMIT = 100
 
 
 @frappe.whitelist(allow_guest=True)
-def get_user_info(user=None, users=None):
+def get_user_info(user: str | None = None, users: list[str] | str | None = None):
 	"""Return Gameplan users with role, profile and 3-month counts: `user` for one, `users` for up to 100."""
 	if frappe.session.user == "Guest":
 		frappe.throw("Authentication failed", exc=frappe.AuthenticationError)
@@ -435,7 +435,7 @@ def order_by_role(q, order):
 
 
 @frappe.whitelist(allow_guest=True)
-def get_public_user_info(handles=None):
+def get_public_user_info(handles: list[str] | str | None = None):
 	"""Name and avatar for authors of public content, by profile handle.
 
 	What a person who is not signed in gets in place of get_user_info, which stays closed
@@ -451,7 +451,7 @@ def get_public_user_info(handles=None):
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])
-def public_file(fid=None):
+def public_file(fid: str | None = None):
 	"""Serve a private file attached to something the caller can read, by File name.
 
 	frappe refuses every /private/files/ request with nobody signed in, so an image in a
@@ -648,7 +648,13 @@ def unread_notifications():
 
 
 @frappe.whitelist(methods=["GET"])
-def get_notifications(fields=None, filters=None, order_by=None, start=0, limit=20):
+def get_notifications(
+	fields: list | str | None = None,
+	filters: dict | list | str | None = None,
+	order_by: str | None = None,
+	start: int | str = 0,
+	limit: int | str = 20,
+):
 	filters = frappe.parse_json(filters) or {}
 	or_filters = {field: filters.pop(field) for field in ("team", "project") if field in filters}
 	return frappe.qb.get_query(
@@ -731,7 +737,14 @@ def mark_all_notifications_as_read():
 
 
 @frappe.whitelist(methods=["POST"])
-def onboarding(community, space, icon, emails, *, visibility: str = VISIBILITY_GENERAL):
+def onboarding(
+	community: str,
+	space: str,
+	icon: str,
+	emails: list[str] | str,
+	*,
+	visibility: str = VISIBILITY_GENERAL,
+):
 	"""Create the first Community and Space with a visibility tier, then invite `emails`."""
 	# Onboarding sets up a brand-new site. After that, communities and invitations go
 	# through their own screens and checks.
@@ -769,8 +782,9 @@ def onboarding(community, space, icon, emails, *, visibility: str = VISIBILITY_G
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
 @validate_type
-def search_sqlite(query: str = "", filters: dict | str | None = None, sort_by: str | None = None):
-	"""Search and sort content within the current viewer's access."""
+def search_sqlite(query: str | None = None, filters: dict | str | None = None, sort_by: str | None = None):
+	"""Search and sort content within the current viewer's access. `sort_by` is a discussion
+	sort such as `last_post_at desc`; leave it empty for relevance."""
 	from gameplan.public_search import search_for_viewer, validate_search_filters
 	from gameplan.site_settings import require_search_enabled
 
@@ -778,7 +792,7 @@ def search_sqlite(query: str = "", filters: dict | str | None = None, sort_by: s
 	search = search_for_viewer()
 	if not (gameplan.is_anonymous() or gameplan.is_guest()):
 		filters = validate_search_filters(filters)
-	return search.search(query, filters=filters, sort_by=sort_by)
+	return search.search(cstr(query), filters=filters, sort_by=sort_by)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST"])
@@ -790,7 +804,7 @@ def get_search_filter_options():
 
 
 @frappe.whitelist(methods=["GET", "POST"])
-def get_search_author_counts(authors=None):
+def get_search_author_counts(authors: list[str] | str | None = None):
 	"""Count indexed posts by each of up to 100 authors, within the current viewer's access."""
 	from gameplan.public_search import search_for_viewer
 

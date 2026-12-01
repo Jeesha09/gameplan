@@ -4,8 +4,10 @@ import { type CacheKey, type UseListOptions, useCall, useDoc, useList } from 'fr
 import { useDocumentVisibility } from '@vueuse/core'
 import { isAnonymousVisitor } from '@/utils/publicAccess'
 import { GPDiscussion } from '@/types/doctypes'
+import type { MaybeRefOrGetter } from 'vue'
 import type { DiscussionNotificationState } from '@/data/notificationPreferences'
 import type { FeedType } from './discussionFeeds'
+import { createSharedDoc } from './sharedDoc'
 
 // Reload the feed when the tab is re-activated after sitting in the background
 // for at least this long, so new posts show up without a manual refresh.
@@ -127,78 +129,72 @@ export function useDiscussions(options: UseDiscussionOptions) {
   return discussions
 }
 
-let discussionsCache: Record<string, ReturnType<typeof useDoc>> = {}
+interface DiscussionDoc extends GPDiscussion {
+  last_unread_comment: string
+  last_unread_poll: string
+  is_bookmarked: boolean
+  views: number
+  notification_state: DiscussionNotificationState
+  highlighted_reply: {
+    name: string
+    owner: string
+    content: string
+    highlighted_by: string
+    highlighted_at: string
+  } | null
+}
 
-// Cached per discussion, so the id is a plain string: a cached doc bound to a getter follows
-// whatever the getter returns later and ends up showing another discussion under this id.
-export function useDiscussion(name: string) {
-  interface Discussion extends GPDiscussion {
-    last_unread_comment: string
-    last_unread_poll: string
-    is_bookmarked: boolean
-    views: number
+interface DiscussionMethods {
+  closeDiscussion: () => void
+  reopenDiscussion: () => void
+  pinDiscussion: (data: { pin_scope: 'Category' | 'Space' }) => void
+  unpinDiscussion: () => void
+  addBookmark: () => void
+  removeBookmark: () => void
+  moveToProject: (data: { project: string }) => void
+  setNotificationState: (data: { state: DiscussionNotificationState }) => {
     notification_state: DiscussionNotificationState
-    highlighted_reply: {
-      name: string
-      owner: string
-      content: string
-      highlighted_by: string
-      highlighted_at: string
-    } | null
   }
+  highlightComment: (data: { comment: string }) => void
+  unhighlightComment: (data: { comment: string }) => void
+}
 
-  interface DiscussionMethods {
-    trackVisit: () => void
-    markAsUnread: () => void
-    closeDiscussion: () => void
-    reopenDiscussion: () => void
-    pinDiscussion: (data: { pin_scope: 'Category' | 'Space' }) => void
-    unpinDiscussion: () => void
-    addBookmark: () => void
-    removeBookmark: () => void
-    moveToProject: (data: { project: string }) => void
-    setNotificationState: (data: { state: DiscussionNotificationState }) => {
-      notification_state: DiscussionNotificationState
-    }
-    highlightComment: (data: { comment: string }) => void
-    unhighlightComment: (data: { comment: string }) => void
-  }
+// One document per discussion, shared across mounts (see sharedDoc).
+const sharedDiscussion = createSharedDoc((name: string) => {
+  const discussion = useDoc<DiscussionDoc, DiscussionMethods>({
+    doctype: 'GP Discussion',
+    name,
+    methods: {
+      closeDiscussion: 'close_discussion',
+      reopenDiscussion: 'reopen_discussion',
+      pinDiscussion: 'pin_discussion',
+      unpinDiscussion: 'unpin_discussion',
+      addBookmark: 'add_bookmark',
+      removeBookmark: 'remove_bookmark',
+      moveToProject: 'move_to_project',
+      setNotificationState: 'set_notification_state',
+      highlightComment: 'highlight_comment',
+      unhighlightComment: 'unhighlight_comment',
+    },
+  })
+  return Object.assign(discussion, {
+    trackVisit: useCall({
+      url: '/api/method/gameplan.api.set_discussion_read_state',
+      method: 'POST',
+      immediate: false,
+      params: () => ({ discussion: name }),
+    }),
+    markAsUnread: useCall({
+      url: '/api/method/gameplan.api.set_discussion_read_state',
+      method: 'POST',
+      immediate: false,
+      params: () => ({ discussion: name, unread: true }),
+    }),
+  })
+})
 
-  if (!discussionsCache[name]) {
-    const discussion = useDoc<Discussion, DiscussionMethods>({
-      doctype: 'GP Discussion',
-      name,
-      methods: {
-        closeDiscussion: 'close_discussion',
-        reopenDiscussion: 'reopen_discussion',
-        pinDiscussion: 'pin_discussion',
-        unpinDiscussion: 'unpin_discussion',
-        addBookmark: 'add_bookmark',
-        removeBookmark: 'remove_bookmark',
-        moveToProject: 'move_to_project',
-        setNotificationState: 'set_notification_state',
-        highlightComment: 'highlight_comment',
-        unhighlightComment: 'unhighlight_comment',
-      },
-    })
-    Object.assign(discussion, {
-      trackVisit: useCall({
-        url: '/api/method/gameplan.api.set_discussion_read_state',
-        method: 'POST',
-        immediate: false,
-        params: () => ({ discussion: name }),
-      }),
-      markAsUnread: useCall({
-        url: '/api/method/gameplan.api.set_discussion_read_state',
-        method: 'POST',
-        immediate: false,
-        params: () => ({ discussion: name, unread: true }),
-      }),
-    })
-    discussionsCache[name] = discussion
-  } else {
-    // Reused by a later mount, which revalidates it on reconnect too.
-    revalidateOnReconnect(discussionsCache[name])
-  }
-  return discussionsCache[name] as ReturnType<typeof useDoc<Discussion, DiscussionMethods>>
+/** The discussion behind `name`, followed as that id changes. It reloads on reconnect while
+ *  the caller is mounted. */
+export function useDiscussion(name: MaybeRefOrGetter<string>) {
+  return revalidateOnReconnect(sharedDiscussion(name))
 }

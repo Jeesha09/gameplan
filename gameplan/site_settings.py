@@ -142,7 +142,7 @@ def get_settings():
 
 
 @frappe.whitelist(methods=["POST"])
-def save_setting(key: str, value=None):
+def save_setting(key: str, value: str | int | float | bool | list | dict | None = None):
 	"""Save one Admin settings value. Global admins only."""
 	save_settings({key: value})
 

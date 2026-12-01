@@ -47,16 +47,16 @@
         <div
           class="sticky -top-px z-[1] flex w-full items-center bg-surface-base pb-2 pt-2 sm:top-0 sm:pt-14"
         >
-          <Avatar size="xl" label="A" class="mr-3 shrink-0 animate-pulse sm:hidden">
+          <Avatar size="xl" label="A" class="me-3 shrink-0 animate-pulse sm:hidden">
             <div></div>
           </Avatar>
-          <Avatar size="lg" label="A" class="mr-3 hidden shrink-0 animate-pulse sm:inline-flex">
+          <Avatar size="lg" label="A" class="me-3 hidden shrink-0 animate-pulse sm:inline-flex">
             <div></div>
           </Avatar>
           <div class="flex flex-col md:block">
             <div class="text-base-medium bg-surface-gray-2 animate-pulse w-20 h-4"></div>
           </div>
-          <div class="ml-auto flex space-x-2">
+          <div class="ms-auto flex space-x-2">
             <Button>
               <template #icon>
                 <div class="animate-pulse w-20 h-8"></div>
@@ -67,8 +67,8 @@
         <div class="flex items-start justify-between space-x-1">
           <h1 class="flex items-center text-3xl-semibold animate-pulse">
             <span class="bg-surface-gray-3 h-5.5 w-32"> </span>
-            <span class="bg-surface-gray-3 h-5.5 w-20 ml-2"> </span>
-            <span class="bg-surface-gray-3 h-5.5 w-40 ml-2"> </span>
+            <span class="bg-surface-gray-3 h-5.5 w-20 ms-2"> </span>
+            <span class="bg-surface-gray-3 h-5.5 w-40 ms-2"> </span>
           </h1>
         </div>
       </div>
@@ -104,7 +104,7 @@
                 : 'sticky -top-px z-[1] -mx-3 px-3 sm:-mx-5 sm:px-5 sm:top-0 sm:pt-14'
             "
           >
-            <UserProfileLink class="mr-3" :user="discussion.doc.owner">
+            <UserProfileLink class="me-3" :user="discussion.doc.owner">
               <UserAvatarWithHover class="sm:hidden" size="xl" :user="discussion.doc.owner" />
               <UserAvatarWithHover
                 class="hidden sm:inline-flex"
@@ -129,7 +129,7 @@
                 </time>
               </Tooltip>
             </div>
-            <div class="ml-auto flex items-center gap-2 print:hidden">
+            <div class="ms-auto flex items-center gap-2 print:hidden">
               <DiscussionNotificationBell
                 v-if="!readOnlyMode && !editingPost && discussion.doc.notification_state"
                 :state="discussion.doc.notification_state"
@@ -147,7 +147,7 @@
                 <Button label="Discard" @click="cancelEdit" />
                 <Button
                   variant="solid"
-                  label="Save"
+                  :label="postUploading ? 'Uploading…' : 'Save'"
                   :loading="discussion.setValue.loading"
                   :disabled="!canSavePost"
                   @click="updatePost"
@@ -170,7 +170,7 @@
             <div class="flex items-start justify-between space-x-1">
               <h1 v-if="!editingPost" class="flex items-center text-3xl-semibold" ref="postTitleEl">
                 <Tooltip v-if="discussion.doc.closed_at" text="This discussion is closed">
-                  <span class="lucide-lock mr-2 h-4 w-4 text-ink-gray-6" />
+                  <span class="lucide-lock me-2 h-4 w-4 text-ink-gray-6" />
                 </Tooltip>
                 <span class="text-ink-gray-8">
                   <CensoredText :text="discussion.doc.title" />
@@ -232,37 +232,6 @@
               :message="extractServerMessage(postDiscardError)"
             />
           </div>
-          <div v-if="highlightedReply && !editingPost" class="mt-6">
-            <div
-              ref="highlightCard"
-              class="cursor-pointer rounded-6 border border-outline-gray-2 bg-surface-gray-2/40 px-4 py-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:px-5 sm:py-5"
-              role="button"
-              tabindex="0"
-              @click="commentsArea?.scrollToCommentById(highlightedReply.name)"
-              @keydown.enter.prevent="commentsArea?.scrollToCommentById(highlightedReply.name)"
-              @keydown.space.prevent="commentsArea?.scrollToCommentById(highlightedReply.name)"
-            >
-              <div class="flex items-center gap-3">
-                <span class="flex items-center gap-1.5 text-base-semibold text-ink-gray-9">
-                  <span class="lucide-badge-check h-4 w-4" />
-                  Accepted answer
-                </span>
-                <span class="ml-auto truncate text-sm text-ink-gray-5">
-                  by {{ $user(highlightedReply.highlighted_by).full_name }} &middot;
-                  {{ dayjsLocal(highlightedReply.highlighted_at).fromNow() }}
-                </span>
-              </div>
-              <div class="mt-4 flex items-center gap-2">
-                <UserAvatarWithHover size="sm" :user="highlightedReply.owner" />
-                <span class="text-sm-medium text-ink-gray-7">
-                  {{ $user(highlightedReply.owner).full_name }}
-                </span>
-              </div>
-              <div class="prose-v3 mt-3 max-w-none text-ink-gray-7">
-                <p class="!my-0 line-clamp-3">{{ highlightedReply.content }}</p>
-              </div>
-            </div>
-          </div>
           <div class="mt-3" v-show="!editingPost">
             <Reactions
               doctype="GP Discussion"
@@ -273,6 +242,27 @@
               "
             />
           </div>
+          <button
+            v-if="highlightedReply && !editingPost"
+            type="button"
+            class="mt-6 block w-full rounded-6 border border-outline-gray-2 px-4 py-4 text-start transition-colors hover:bg-surface-gray-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-3 sm:px-5"
+            @click="commentsArea?.scrollToCommentById(highlightedReply.name)"
+          >
+            <span class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-5">
+              <span class="lucide-badge-check size-4 shrink-0 text-ink-gray-8" />
+              <span class="shrink-0 text-base-medium text-ink-gray-8">Accepted answer</span>
+              <span>&middot;</span>
+              <span class="truncate text-ink-gray-6">
+                {{ $user(highlightedReply.owner).full_name }}
+              </span>
+            </span>
+            <span
+              v-if="highlightedReply.content"
+              class="mt-2 line-clamp-3 text-p-base text-ink-gray-7"
+            >
+              {{ highlightedReply.content }}
+            </span>
+          </button>
         </div>
         <CommentsArea
           doctype="GP Discussion"
@@ -294,7 +284,6 @@
           :highlighted-reply="highlightedReply?.name"
           @highlight-comment="highlightComment"
           @unhighlight-comment="unhighlightComment"
-          @show-highlight="showHighlightCard"
           @new-activity="onNewActivity"
           ref="commentsArea"
           @composer-resize="scheduleScrollToTopPlacement"
@@ -368,7 +357,7 @@
           <template #actions>
             <div class="flex">
               <Button
-                class="ml-auto"
+                class="ms-auto"
                 variant="solid"
                 :loading="discussion.pinDiscussion.loading"
                 @click="
@@ -504,6 +493,7 @@ import {
   errorText,
   extractServerMessage,
   fullTimestamp,
+  hasPendingUpload,
   isEditorContentEmpty,
   relativeTimestamp,
 } from '@/utils'
@@ -877,8 +867,10 @@ function moveToSpace() {
 // A post needs both halves: saving an empty body over a real one leaves a post that renders
 // as a blank page for everyone, with no way back except the revision history.
 const postPollDraft = computed(() => pollDraftInContent(postDraftData.value?.content))
+const postUploading = computed(() => hasPendingUpload(postDraftData.value?.content))
 const canSavePost = computed(
   () =>
+    !postUploading.value &&
     Boolean(postDraftData.value?.title?.trim()) &&
     !isEditorContentEmpty(postDraftData.value?.content) &&
     (!postPollDraft.value || isPollDraftReady(postPollDraft.value)),
@@ -1084,25 +1076,20 @@ const canCloseDiscussion = computed(() => actions.value.includes('close'))
 const canPinDiscussion = computed(() => actions.value.includes('pin'))
 const canHighlightComments = computed(() => canHighlightComment(discussion.doc, useSessionUser()))
 const highlightedReply = computed(() => discussion.doc?.highlighted_reply ?? null)
-const highlightCard = useTemplateRef<HTMLElement>('highlightCard')
 const activityVersion = computed(
   () => `${discussion.doc?.modified}|${highlightedReply.value?.highlighted_at ?? ''}`,
 )
 
 function highlightComment(comment: string) {
-  discussion.highlightComment.submit({ comment }).then(() => discussion.reload())
+  discussion.highlightComment.submit({ comment })
 }
 
 function unhighlightComment(comment: string) {
-  discussion.unhighlightComment.submit({ comment }).then(() => discussion.reload())
+  discussion.unhighlightComment.submit({ comment })
 }
 
 function onNewActivity(action: string) {
   if (action === 'Comment Highlighted' || action === 'Comment Unhighlighted') discussion.reload()
-}
-
-function showHighlightCard() {
-  highlightCard.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
 }
 
 function moderateDiscussion(spam = false) {

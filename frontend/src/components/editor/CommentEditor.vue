@@ -31,6 +31,7 @@ import { useRichQuotes, useBacklinkRefresh } from '@/components/RichQuoteExtensi
 import { commentExtensions } from './commentExtensions'
 import { hasPollBlock } from '@/components/PollBlock/poll-draft'
 import { siteSettings } from '@/data/siteSettings'
+import { hasPendingUpload } from '@/utils'
 
 // gameplan's comment box: the lighter CommentKit (no toc / iframe) + tables +
 // @-mentions + #-tags + RichQuote + slash commands. The shared `gameplanToolbar`
@@ -71,6 +72,8 @@ const emit = defineEmits<{
 }>()
 
 const controller = useRichQuotes()
+
+const uploading = computed(() => props.editable && hasPendingUpload(props.value))
 
 const extensions = commentExtensions({ controller, sourceId: props.quoteSourceId })
 
@@ -303,13 +306,18 @@ function canInsertCodeBlock(editor: Editor) {
         <div class="flex flex-1 items-center justify-end gap-2">
           <ErrorMessage
             v-if="error"
-            class="line-clamp-2 min-w-0 flex-1 text-right !text-xs !leading-[14px]"
+            class="line-clamp-2 min-w-0 flex-1 text-end !text-xs !leading-[14px]"
             :title="String(error)"
             :message="error"
           />
           <Button class="shrink-0" v-bind="discardButtonProps || {}"> Discard </Button>
-          <Button class="shrink-0" variant="solid" v-bind="submitButtonProps || {}">
-            Submit
+          <Button
+            class="shrink-0"
+            variant="solid"
+            v-bind="submitButtonProps || {}"
+            :disabled="uploading || submitButtonProps?.disabled"
+          >
+            {{ uploading ? 'Uploading…' : 'Submit' }}
           </Button>
         </div>
       </div>

@@ -50,13 +50,13 @@
     <ListCell class="justify-end">
       <div>
         <time
-          class="block shrink-0 whitespace-nowrap text-right text-sm text-ink-gray-5"
+          class="block shrink-0 whitespace-nowrap text-end text-sm text-ink-gray-5"
           :datetime="notification.last_event_at"
         >
           {{ dayjsLocal(notification.last_event_at).format('h:mm a') }}
         </time>
         <div
-          class="mt-1.5 hidden whitespace-nowrap text-right text-sm text-ink-gray-5 sm:block"
+          class="mt-1.5 hidden whitespace-nowrap text-end text-sm text-ink-gray-5 sm:block"
           v-if="location"
         >
           {{ location }}

@@ -770,7 +770,7 @@ def level_condition(user, level):
 
 
 @frappe.whitelist(methods=["POST"])
-def user_levels(users):
+def user_levels(users: list[str] | str):
 	"""Return the stored level of each listed user, up to 100. Global admins only."""
 	from gameplan.api import USER_INFO_BATCH_LIMIT
 

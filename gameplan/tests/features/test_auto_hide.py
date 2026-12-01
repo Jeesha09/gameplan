@@ -12,7 +12,7 @@ from gameplan.tests.fixtures import (
 	create_member,
 	create_space,
 )
-from gameplan.trust_levels import BASIC, LEADER, CONTRIBUTOR, NEW, REGULAR, removed
+from gameplan.trust_levels import BASIC, CONTRIBUTOR, LEADER, NEW, REGULAR, removed
 from gameplan.trust_levels import save_settings as save_trust_settings
 
 

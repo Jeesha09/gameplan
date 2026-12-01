@@ -28,6 +28,7 @@ import { createDraft, drafts } from './drafts'
 import { captureError } from '@/utils/errorReporting'
 import { errorType } from '@/utils/errorMessage'
 import { withLock } from '@/utils/locks'
+import { isEditorContentEmpty } from '@/utils'
 import {
   getDraftRecord,
   hasContent,
@@ -281,12 +282,26 @@ export function useDraftSync(options: UseDraftSyncOptions) {
 
   const seed = (): DraftPayload => (initialPayload ? initialPayload() : { content: '' })
 
+  // Whether the copy last stored or loaded here has a body. Once it does, auto-save never
+  // replaces it with an empty one: a single stray undo or select-all + delete would
+  // otherwise overwrite a long draft with nothing. Publishing still sends what is on screen.
+  let hasStoredBody = false
+  function rememberStoredBody(payload: DraftPayload) {
+    hasStoredBody = !isEditorContentEmpty(payload.content)
+  }
+
+  function isSaveable(payload: DraftPayload, { allowEmptyBody = false } = {}) {
+    if (!canSave(payload)) return false
+    return allowEmptyBody || !hasStoredBody || !isEditorContentEmpty(payload.content)
+  }
+
   // Suppress the change-watcher while we write a payload the user did not type: a sibling
   // tab's copy, or the blank buffer left behind by a finished draft.
   const applying = ref(false)
   function applyPayload(payload: DraftPayload) {
     applying.value = true
     data.value = payload
+    rememberStoredBody(payload)
     nextTick(() => {
       applying.value = false
     })
@@ -308,6 +323,7 @@ export function useDraftSync(options: UseDraftSyncOptions) {
       user: draftOwner,
     }
     await putDraftRecord(record)
+    rememberStoredBody(record.payload)
     broadcastDraftChange(record.key)
     if (!announced && record.key === name.value) {
       announced = true
@@ -317,9 +333,10 @@ export function useDraftSync(options: UseDraftSyncOptions) {
 
   let activePush: Promise<void> | null = null
 
-  async function persistToServer() {
+  async function persistToServer(pushOptions: { allowEmptyBody?: boolean } = {}) {
     const payload = data.value
-    if (!payload || readOnly.value || !isEnabled() || !dirty.value || !canSave(payload)) return
+    if (!payload || readOnly.value || !isEnabled() || !dirty.value) return
+    if (!isSaveable(payload, pushOptions)) return
     // The edit is already in IndexedDB. Pushing now would only fail and toast; the
     // reconnect handler below sends it once the network is back.
     if (!isOnline.value) return
@@ -342,7 +359,8 @@ export function useDraftSync(options: UseDraftSyncOptions) {
         if (name.value !== draftName) return false
         saved.value = true
         syncedAt.value = Math.max(syncedAt.value ?? 0, pushedAt)
-        await persistLocal()
+        // The buffer may have changed while the request was out; do not store an emptied body.
+        if (data.value && isSaveable(data.value, pushOptions)) await persistLocal()
         return true
       })
       if (current) lastError.value = null
@@ -391,9 +409,9 @@ export function useDraftSync(options: UseDraftSyncOptions) {
   // Chain behind an in-flight push rather than joining it: that request was built from an
   // older snapshot, so returning its promise would report edits made since as pushed. The
   // chained run is free when nothing changed — persistToServer() bails on `!dirty`.
-  function pushToServer(): Promise<void> {
+  function pushToServer(pushOptions: { allowEmptyBody?: boolean } = {}): Promise<void> {
     if (isAnonymousVisitor()) return Promise.resolve()
-    const next = (activePush ?? Promise.resolve()).then(persistToServer)
+    const next = (activePush ?? Promise.resolve()).then(() => persistToServer(pushOptions))
     const push = next.finally(() => {
       if (activePush === push) activePush = null
     })
@@ -401,7 +419,7 @@ export function useDraftSync(options: UseDraftSyncOptions) {
     return push
   }
 
-  const debouncedPush = debounce(pushToServer, debounceMs)
+  const debouncedPush = debounce(() => pushToServer(), debounceMs)
 
   // Typing and then clearing is still an edit; remote payloads are not.
   const touched = ref(false)
@@ -414,7 +432,7 @@ export function useDraftSync(options: UseDraftSyncOptions) {
       if (!data.value || applying.value || readOnly.value || !isEnabled()) return
       touched.value = true
       updatedAt.value = Date.now()
-      if (!canSave(data.value)) return
+      if (!isSaveable(data.value)) return
       void persistLocal()
       debouncedPush()
     },
@@ -531,6 +549,7 @@ export function useDraftSync(options: UseDraftSyncOptions) {
     updatedAt.value = resolved.updatedAt
     syncedAt.value = resolved.syncedAt
     restored.value = resolved.restored
+    rememberStoredBody(resolved.payload)
     if (quietly) applyPayload(resolved.payload)
     else data.value = resolved.payload
     if (resolved.needsLocalWrite) await persistLocal()
@@ -678,11 +697,12 @@ export function useDraftSync(options: UseDraftSyncOptions) {
 
   /** Force any pending change to the server now (creating the row if needed). Chains behind
    *  an in-flight push, so on return the server row reflects the local buffer — unless
-   *  `dirty` is still true, which means the push failed. */
-  async function flush() {
+   *  `dirty` is still true, which means the push failed or would have emptied a stored body.
+   *  Pass `allowEmptyBody` when the person has confirmed what is on screen, e.g. publish. */
+  async function flush(pushOptions: { allowEmptyBody?: boolean } = {}) {
     await open()
     debouncedPush.cancel?.()
-    await pushToServer()
+    await pushToServer(pushOptions)
     return saved.value ? name.value : null
   }
 
@@ -742,7 +762,7 @@ export function useDraftSync(options: UseDraftSyncOptions) {
     unregisterReconnect()
     unsubscribe()
     // Best-effort: push un-synced edits as we leave so nothing is lost on navigation.
-    if (dirty.value && data.value && canSave(data.value)) void pushToServer()
+    if (dirty.value && data.value && isSaveable(data.value)) void pushToServer()
   })
 
   return {

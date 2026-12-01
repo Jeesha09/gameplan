@@ -347,7 +347,7 @@ class TestReactPayload(ReactionTestCase):
 		self.assertEqual(self.stored_reactions(self.discussion), [(self.second_member.name, THUMBS_UP)])
 
 	def test_a_payload_that_is_not_a_list_is_rejected(self):
-		with self.assertRaises(frappe.ValidationError):
+		with self.assertRaises(frappe.FrappeTypeError):
 			self.react(self.discussion, self.second_member, {"emoji": THUMBS_UP, "operation": "add"})
 
 		self.assertEqual(self.stored_reactions(self.discussion), [])
@@ -603,7 +603,8 @@ class TestWhichReactionChangesNotify(ReactionTestCase):
 
 		self.assertEqual(
 			self.notification(self.member, self.discussion).message,
-			f"{get_fullname(self.admin.name)} and {get_fullname(self.second_member.name)} reacted to your post",
+			f"{get_fullname(self.admin.name)} and {get_fullname(self.second_member.name)} "
+			"reacted to your post",
 		)
 
 

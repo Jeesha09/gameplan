@@ -13,13 +13,6 @@ export const discussionSortChoices: { label: string; value: OrderBy }[] = [
 
 const storedOrderBy = useLocalStorage<OrderBy>('gameplan:discussionSort', defaultDiscussionOrderBy)
 
-const sortChoices = discussionSortChoices
-
-export const discussionSortOptions = [
-  { label: 'Sort by', value: '' as const, disabled: true },
-  ...discussionSortChoices,
-]
-
 export const discussionOrderBy = computed<OrderBy>({
   get: () => normalizeDiscussionOrderBy(storedOrderBy.value),
   set: (value) => {
@@ -28,13 +21,13 @@ export const discussionOrderBy = computed<OrderBy>({
 })
 
 export const discussionSortLabel = computed(
-  () => sortChoices.find((choice) => choice.value === discussionOrderBy.value)!.label,
+  () => discussionSortChoices.find((choice) => choice.value === discussionOrderBy.value)!.label,
 )
 
 export const discussionSortMenuOptions = computed<DropdownOptions>(() => [
   {
     group: 'Sort by',
-    options: sortChoices.map((choice) => ({
+    options: discussionSortChoices.map((choice) => ({
       label: choice.label,
       icon: discussionOrderBy.value === choice.value ? 'lucide-check' : null,
       onClick: () => (discussionOrderBy.value = choice.value),

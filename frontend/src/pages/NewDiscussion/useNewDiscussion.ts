@@ -10,7 +10,7 @@ import { canPostInSpace, getSpace } from '@/data/spaces'
 import { refuseOffline } from '@/data/offline/requests'
 import { useSessionUser, useUser } from '@/data/users'
 import { tags } from '@/data/tags'
-import { errorText, isEditorContentEmpty } from '@/utils'
+import { errorText, hasPendingUpload, isEditorContentEmpty } from '@/utils'
 import { isPollDraftReady, pollDraftInContent } from '@/components/PollBlock/poll-draft'
 import { captureError } from '@/utils/errorReporting'
 import { createRequestKey } from '@/utils/requestKey'
@@ -149,6 +149,7 @@ export function useNewDiscussion() {
   // A poll written into the post needs a question and two options, as in a reply.
   const pollDraft = computed(() => pollDraftInContent(draftData.value?.content))
   const pollReady = computed(() => !pollDraft.value || isPollDraftReady(pollDraft.value))
+  const uploading = computed(() => hasPendingUpload(draftData.value?.content))
   const canPublish = computed(() =>
     Boolean(
       draftData.value?.project &&
@@ -294,7 +295,7 @@ export function useNewDiscussion() {
   // connection that is fine. A push that actually threw stops us on the first attempt.
   async function flushUntilPushed(): Promise<boolean> {
     for (let attempt = 0; attempt < FLUSH_ATTEMPTS; attempt++) {
-      await draft.flush()
+      await draft.flush({ allowEmptyBody: true })
       if (!draft.saved.value || !draft.dirty.value) return true
       if (draft.lastError.value) return false
     }
@@ -308,7 +309,7 @@ export function useNewDiscussion() {
     submitError.value = null
     // Offline the draft stays; publishing waits for the connection.
     if (refuseOffline()) return
-    if (postingWait.value || !validateDraft(true)) return
+    if (postingWait.value || !validateDraft(true) || uploading.value) return
 
     publishing.value = true
     try {
@@ -503,6 +504,7 @@ export function useNewDiscussion() {
     canPublish,
     pollReady,
     isPersisted: draft.saved,
+    uploading,
     submitError,
     errorMessage,
     sessionUser,

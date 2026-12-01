@@ -10,7 +10,7 @@
         :disabled="Boolean(blockedReason) || scheduling"
         @click="publish"
       >
-        Publish
+        {{ uploading ? 'Uploading…' : 'Publish' }}
       </Button>
     </Tooltip>
     <div
@@ -71,11 +71,13 @@ const {
   postingWait,
   postingMessage,
   pollReady,
+  uploading,
 } = useNewDiscussionContext()
 
 const blockedReason = computed(() => {
   if (isDraftLoading.value) return 'Draft is loading'
   if (!isComposerEditable.value) return 'You cannot publish this draft'
+  if (uploading.value) return 'Wait for the upload to finish'
   if (!pollReady.value) return 'Add a question and two options to the poll'
   if (!canPublish.value) return 'Add a title and pick a Space to publish'
   if (postingWait.value) return postingMessage.value

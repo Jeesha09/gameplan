@@ -22,7 +22,7 @@
         'sticky -top-px z-[1] -mx-3 px-3 sm:-mx-5 sm:px-5 sm:top-0': !isEditing,
       }"
     >
-      <UserProfileLink class="mr-3" :user="author.name">
+      <UserProfileLink class="me-3" :user="author.name">
         <UserAvatarWithHover class="sm:hidden" size="xl" :user="author.name" />
         <UserAvatarWithHover class="hidden sm:inline-flex" size="lg" :user="author.name" />
       </UserProfileLink>
@@ -43,24 +43,24 @@
           <Tooltip v-if="comment.edited_at" :text="fullTimestamp(comment.edited_at)">
             <span class="text-ink-gray-5"> &nbsp;&middot; Edited </span>
           </Tooltip>
-          <button
+          <Badge
             v-if="isHighlighted"
-            type="button"
-            class="ml-2 inline-flex align-middle"
-            @click="emit('show-highlight')"
+            class="ml-2 align-middle"
+            theme="gray"
+            variant="subtle"
+            size="md"
+            label="Accepted answer"
           >
-            <Badge theme="gray" variant="subtle" size="md" label="Accepted answer">
-              <template #prefix>
-                <span class="lucide-badge-check h-3.5 w-3.5" />
-              </template>
-            </Badge>
-          </button>
+            <template #prefix>
+              <span class="lucide-badge-check size-2.5" />
+            </template>
+          </Badge>
           <span v-if="isUpdating" class="italic text-ink-gray-5"> &nbsp;&middot; Sending… </span>
         </div>
       </div>
       <Dropdown
         v-if="!isEditing && !isUpdating"
-        class="ml-auto print:hidden"
+        class="ms-auto print:hidden"
         align="end"
         :button="{
           icon: 'lucide-more-horizontal',
@@ -167,6 +167,7 @@ import {
   errorText,
   extractServerMessage,
   fullTimestamp,
+  hasPendingUpload,
   relativeTimestamp,
 } from '@/utils'
 import UserProfileLink from './UserProfileLink.vue'
@@ -207,7 +208,6 @@ const router = useRouter()
 const emit = defineEmits<{
   highlight: []
   unhighlight: []
-  'show-highlight': []
 }>()
 const isHighlighted = computed(() => props.highlightedReply === String(props.comment.name))
 const contentPreview = useTemplateRef<HTMLElement>('contentPreview')
@@ -344,7 +344,7 @@ const discardEdit = async () => {
 
 const updateComment = () => {
   const content = draftData.value?.content
-  if (!content?.trim() || refuseOffline()) return
+  if (!content?.trim() || hasPendingUpload(content) || refuseOffline()) return
 
   // Saving without the poll block deletes the poll and its votes, and a stray
   // Backspace is enough to remove the block, so ask first.
@@ -483,12 +483,6 @@ const dropdownOptions = computed(() => [
     icon: isBookmarked.value ? 'lucide-bookmark-minus' : 'lucide-bookmark',
     onClick: () => runBookmark(isBookmarked.value ? 'remove_bookmark' : 'add_bookmark'),
     condition: () => Boolean(props.bookmarks) && (isBookmarked.value || !props.comment.deleted_at),
-  },
-  {
-    label: 'Remove Bookmark',
-    icon: 'lucide-bookmark',
-    onClick: () => runBookmark('remove_bookmark'),
-    condition: () => isBookmarked.value,
   },
   {
     label: 'Accept as answer',

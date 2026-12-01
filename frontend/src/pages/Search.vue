@@ -60,7 +60,7 @@
                 v-if="(activeFilters[type]?.length ?? 0) < (selectAllValues[type]?.length ?? 0)"
                 variant="ghost"
                 size="sm"
-                class="ml-auto"
+                class="ms-auto"
                 @click="updateFilter(type, selectAllValues[type] ?? [])"
               >
                 Select All
@@ -69,8 +69,8 @@
           </DefineFilterFooter>
 
           <!-- Filter Panel -->
-          <ScrollArea orientation="horizontal" class="-mx-3" viewport-class="px-3 pt-2">
-            <div class="flex gap-2 items-center">
+          <ScrollArea orientation="horizontal" class="-mx-3" viewport-class="px-3 pt-2 pb-1">
+            <div class="flex w-max gap-2 items-center *:shrink-0">
               <!-- Authors Filter -->
               <MultiSelect
                 :options="authorOptions"
@@ -119,7 +119,7 @@
                     </div>
                     <template #suffix>
                       <span
-                        class="lucide-chevron-down ml-2 size-4 shrink-0 text-ink-gray-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                        class="lucide-chevron-down ms-2 size-4 shrink-0 text-ink-gray-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
                         :class="{ 'rotate-180': open }"
                       />
                     </template>
@@ -226,28 +226,22 @@
                 variant="outline"
                 side="bottom"
                 :options="sortOptions"
-                :model-value="sortBy"
+                :model-value="shownSort"
+                placeholder="Sort"
                 @update:model-value="updateSort"
               />
-
-              <Button
-                v-if="hasActiveFilters() || sortBy"
-                class="ml-auto shrink-0"
-                @click="clearFilters"
-              >
-                Clear filters
-              </Button>
             </div>
           </ScrollArea>
 
           <!-- Search Summary -->
-          <div class="mt-2 text-sm flex items-center justify-between min-h-6">
+          <div v-if="!search.error" class="mt-1 text-sm flex items-center justify-between min-h-6">
             <div>
               <template v-if="!search.error && newSearch && query.length > 3">
                 <p class="text-ink-gray-6">Press enter to search</p>
               </template>
               <template v-else-if="search.loading">
-                <p class="text-ink-gray-6">Searching...</p>
+                <!-- ps-1 undoes LoadingText's -ms-1 on its spinner, so it lines up with the text. -->
+                <LoadingText class="!text-sm ps-1" text="Searching…" />
               </template>
               <template v-else-if="searchResponse?.summary">
                 <div class="space-y-1">
@@ -256,14 +250,23 @@
                     {{ visibleSearchResults.length === 1 ? 'match' : 'matches' }} ({{
                       searchResponse.summary.duration
                     }}s)
-                    <span v-if="activeFilterCount">
+                    <template v-if="activeFilterCount">
                       •
                       {{ activeFilterCount === 1 ? '1 filter' : `${activeFilterCount} filters` }}
-                    </span>
+                    </template>
+                    <template v-if="activeFilterCount || sortBy">
+                      <Button
+                        class="ms-1"
+                        variant="ghost"
+                        size="xs"
+                        label="Reset"
+                        @click="clearFilters"
+                      />
+                    </template>
                   </p>
                   <p v-if="searchResponse.summary.corrected_query" class="text-ink-gray-6">
                     <span class="text-ink-gray-5">Searched for:</span>
-                    <span class="ml-1 font-medium text-primary">
+                    <span class="ms-1 font-medium text-primary">
                       {{ searchResponse.summary.corrected_query }}
                     </span>
                   </p>
@@ -350,7 +353,7 @@
                       <CensoredText :text="item.reference_title || $user(item.author).full_name" />
                     </div>
                     <Tooltip :text="fullTimestamp(siteDatetime(item.modified))">
-                      <div class="ml-auto shrink-0 whitespace-nowrap text-sm text-ink-gray-5">
+                      <div class="ms-auto shrink-0 whitespace-nowrap text-sm text-ink-gray-5">
                         {{ relativeTimestamp(siteDatetime(item.modified)) }}
                       </div>
                     </Tooltip>
@@ -361,7 +364,7 @@
                   <div
                     v-if="item.content"
                     v-censor-dust
-                    class="mt-1 text-p-base text-ink-gray-6 line-clamp-2"
+                    class="mt-1.5 line-clamp-3 text-p-base text-ink-gray-6"
                     v-html="censorHtml(trimBeforeMatch(item.content))"
                   ></div>
                 </div>
@@ -443,6 +446,7 @@ interface SearchResultItem {
   // Comments only: the title of the discussion the comment is on.
   reference_title?: string
   modified: number
+  comments_count?: number
   author: string
   score: number
 }
@@ -491,7 +495,17 @@ const feedbackGiven = ref(false)
 const activeFilters = ref<SearchFilters>({})
 const sortBy = ref('')
 
-const sortOptions = [{ label: 'Relevance', value: '' }, ...discussionSortChoices]
+// With no query there is nothing to rank, so results come in the server's default order.
+const NO_QUERY_SORT = 'last_post_at desc'
+const sortOptions = computed(() => [
+  { label: 'Relevance', value: '', disabled: !query.value },
+  ...discussionSortChoices,
+])
+// With no query and no filters nothing is listed yet, so no sort is shown as picked.
+const shownSort = computed(() => {
+  if (sortBy.value || query.value) return sortBy.value
+  return hasActiveFilters() ? NO_QUERY_SORT : null
+})
 
 const OPTION_LIMIT = 100
 
@@ -582,7 +596,7 @@ const hasNoResults = computed(
     !search.error,
 )
 
-// The index-missing message is meant for an admin, so it is shown as the server wrote it.
+// After a migrate drops the index, frappe rebuilds it in the background.
 const searchErrorText = computed(() =>
   search.error?.type == 'GameplanSearchIndexMissingError'
     ? 'Search is being updated. Results will be back in a few minutes.'
@@ -599,7 +613,7 @@ const search = useCall<SearchResponse, SearchParams>({
   immediate: false,
   onSuccess(response) {
     searchResponse.value = response
-    if (query.value || hasActiveFilters()) {
+    if (query.value || hasActiveFilters() || sortBy.value) {
       saveSearchState(query.value, response)
     }
   },
@@ -877,7 +891,7 @@ const submit = debounce(function (text?: string) {
 
   const searchQuery = text || query.value
   router.replace({
-    query: searchQuery || hasActiveFilters() ? { q: searchQuery } : {},
+    query: searchQuery || hasActiveFilters() || sortBy.value ? { q: searchQuery } : {},
   })
 
   const params: SearchParams = { query: searchQuery }
@@ -909,7 +923,7 @@ function clearSearch() {
   feedbackGiven.value = false
   clearStoredSearches()
   router.replace({ query: {} })
-  if (hasActiveFilters()) {
+  if (hasActiveFilters() || sortBy.value) {
     submit()
   } else {
     searchResponse.value = null
@@ -1111,7 +1125,11 @@ function isSearchResultVisible(item: SearchResultItem) {
 function resultMeta(item: SearchResultItem) {
   const type = item.doctype.replace('GP ', '')
   const space = item.project ? getSpace(item.project)?.title : undefined
-  return [useUser(item.author).full_name, type, space].filter(Boolean).join(' · ')
+  const replies =
+    sortBy.value === 'comments_count desc' && ['GP Discussion', 'GP Task'].includes(item.doctype)
+      ? `${item.comments_count ?? 0} ${item.comments_count === 1 ? 'reply' : 'replies'}`
+      : undefined
+  return [useUser(item.author).full_name, type, space, replies].filter(Boolean).join(' · ')
 }
 
 // relativeTimestamp() reads a site-time string, but the index stores Unix seconds.

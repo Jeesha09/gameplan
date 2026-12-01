@@ -1,6 +1,8 @@
 # Copyright (c) 2022, Frappe Technologies Pvt Ltd and contributors
 # For license information, please see license.txt
 
+from typing import Literal
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -123,9 +125,12 @@ class GPDiscussion(
 		self.remove_all_bookmarks()
 		self.remove_all_activities()
 		self.remove_all_reactions()
-		self.update_discussions_count()
 		frappe.db.delete("GP Backlink", {"discussion": str(self.name)})
 		GPUnreadRecord.delete_unread_records_for_discussion(self.name)
+
+	def after_delete(self):
+		# Not in on_trash: that runs before the row is deleted, so the count would still include it.
+		self.update_discussions_count()
 
 	def validate(self):
 		self.validate_moderation()
@@ -164,7 +169,7 @@ class GPDiscussion(
 		)
 
 	def opening_post_poll(self):
-		return frappe.db.get_value("GP Poll", {"discussion": self.name, "opening_post": 1})
+		return frappe.db.get_value("GP Poll", {"discussion": str(self.name), "opening_post": 1})
 
 	def sync_unread_records_on_move(self):
 		# When a discussion moves to another space, realign its unread records so the count
@@ -241,7 +246,7 @@ class GPDiscussion(
 
 	@frappe.whitelist()
 	@with_stored_document
-	def get_revisions(self, fieldname="content"):
+	def get_revisions(self, fieldname: str = "content"):
 		"""Return the edit history of `fieldname` (default: content) on this discussion."""
 		frappe.get_doc(self.doctype, self.name).check_permission("read")
 		return get_document_revisions(self.doctype, self.name, fieldname)
@@ -317,7 +322,7 @@ class GPDiscussion(
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
-	def move_to_project(self, project):
+	def move_to_project(self, project: str | int):
 		"""Move this discussion to another Space (`project`) and update both Spaces' counts."""
 		return move_discussion(self, project)
 
@@ -345,7 +350,7 @@ class GPDiscussion(
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
-	def pin_discussion(self, pin_scope="Category"):
+	def pin_discussion(self, pin_scope: Literal["Category", "Space"] = "Category"):
 		"""Pin this discussion. `pin_scope` is "Category" (whole Community) or "Space"."""
 		if self.pinned_at:
 			return
@@ -369,7 +374,7 @@ class GPDiscussion(
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
-	def set_notification_state(self, state):
+	def set_notification_state(self, state: str):
 		"""Set the caller's bell on this discussion to Mute, Mentions only or Watch, writing
 		or updating their row. Returns what the bell should show.
 		"""
@@ -404,9 +409,9 @@ class GPDiscussion(
 				"reference_name": str(self.name),
 				"highlighted_at": ("is", "set"),
 			},
-			fields=["name", "owner"],
+			pluck="name",
 		):
-			self.clear_highlight(current.name, current.owner)
+			self.clear_highlight(current)
 		frappe.db.set_value(
 			"GP Comment",
 			comment,
@@ -425,7 +430,10 @@ class GPDiscussion(
 		reply = self.get_reply(comment)
 		if not reply.highlighted_at:
 			return
-		self.clear_highlight(comment, reply.owner)
+		self.clear_highlight(comment)
+		self.log_activity(
+			"Comment Unhighlighted", data={"comment": cstr(comment), "comment_owner": reply.owner}
+		)
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
@@ -512,14 +520,13 @@ class GPDiscussion(
 			frappe.throw(_("This comment does not belong to this discussion"))
 		return reply
 
-	def clear_highlight(self, comment, owner):
+	def clear_highlight(self, comment):
 		frappe.db.set_value(
 			"GP Comment",
 			comment,
 			{"highlighted_by": None, "highlighted_at": None},
 			update_modified=False,
 		)
-		self.log_activity("Comment Unhighlighted", data={"comment": cstr(comment), "comment_owner": owner})
 
 	def get_highlighted_reply(self):
 		reply = frappe.db.get_value(
@@ -540,7 +547,7 @@ class GPDiscussion(
 		return {
 			"name": cstr(reply.name),
 			"owner": reply.owner,
-			"content": html_to_text_preview(reply.content, 300),
+			"content": html_to_text_preview(reply.content.replace("><", "> <"), 500),
 			"highlighted_by": reply.highlighted_by,
 			"highlighted_at": reply.highlighted_at,
 		}
