@@ -376,7 +376,7 @@ const pollResults = computed(() => {
 })
 const dropdownOptions = computed(() => [
   {
-    label: 'End poll…',
+    label: 'End poll',
     icon: 'lucide-minus-circle',
     condition: () => props.embedded && canStopPoll.value,
     onClick: stopPoll,
@@ -406,7 +406,7 @@ const dropdownOptions = computed(() => [
     onClick: copyLink,
   },
   {
-    label: 'Delete…',
+    label: 'Delete',
     icon: 'lucide-trash',
     theme: 'red' as const,
     condition: () => !props.embedded && !props.readOnlyMode && canDeletePoll.value,
