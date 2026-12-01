@@ -305,13 +305,14 @@ const actions = computed(() => {
                   ...currentQuickReactionEmojis.value
                     .slice(0, QUICK_REACTIONS)
                     .map((emoji) => emojiButton(emoji, close)),
-                  h(Button, {
-                    variant: 'ghost',
-                    size: 'sm',
-                    icon: 'lucide-smile-plus',
-                    label: 'More reactions',
-                    onClick: () => (showAllReactions.value = true),
-                  }),
+                  currentQuickReactionEmojis.value.length > QUICK_REACTIONS &&
+                    h(Button, {
+                      variant: 'ghost',
+                      size: 'sm',
+                      icon: 'lucide-smile-plus',
+                      label: 'More reactions',
+                      onClick: () => (showAllReactions.value = true),
+                    }),
                 ],
           ),
       },
