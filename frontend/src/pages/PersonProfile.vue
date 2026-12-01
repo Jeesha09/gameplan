@@ -32,15 +32,13 @@
         >
           Customize
         </Button>
-        <div v-if="canMessage || canBlock" class="flex shrink-0 items-center gap-2">
+        <div v-if="canMessage" class="flex shrink-0 items-center gap-2">
           <Button
-            v-if="canMessage"
             icon-left="lucide-message-circle"
             @click="openDirectMessage(router, profile.user)"
           >
             Message
           </Button>
-          <DropdownMoreOptions v-if="canBlock" align="end" :options="[blockAction(profile.user)]" />
         </div>
       </div>
 
@@ -83,8 +81,6 @@ import {
 } from '@/components/ProfileBento/profileBentoSource'
 import { confirmRestoreDefaultLayout } from '@/components/ProfileBento/restoreDefaultLayout'
 import { useProfileFieldEditing } from '@/components/ProfileBento/useProfileFieldEditing'
-import DropdownMoreOptions from '@/components/DropdownMoreOptions.vue'
-import { blockAction } from '@/components/Messages/conversationActions'
 import { messagesEnabled, openDirectMessage } from '@/data/messages'
 import { useSessionUser, useUser } from '@/data/users'
 import { isOnline } from '@/data/online'
@@ -131,7 +127,6 @@ provide(
   profileUserKey,
   computed(() => profile.value?.user || ''),
 )
-const canBlock = computed(() => Boolean(profile.value) && !isOwnProfile.value && messagesEnabled())
 const canMessage = computed(
   () =>
     !isOwnProfile.value &&

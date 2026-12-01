@@ -65,15 +65,19 @@
       :reactions="message.reactions"
       :toggle-reaction="(emoji: string) => emit('react', emoji)"
     />
-    <div v-if="footer" class="mt-1 flex items-center gap-1 px-1 text-xs text-ink-gray-5">
-      <Tooltip :text="at.format(FULL_TIME)">
-        <span>{{ footer }}</span>
-      </Tooltip>
+    <div v-if="edited || last" class="mt-1 flex items-center gap-1 px-1 text-xs text-ink-gray-5">
+      <span v-if="edited">Edited</span>
       <template v-if="seen">
-        <span aria-hidden="true">·</span>
+        <span v-if="edited" aria-hidden="true">·</span>
         <span v-if="isMobile">Seen {{ seenShort }}</span>
         <Tooltip v-else :text="`Seen ${seen.format(FULL_TIME)}`">
           <span>Seen</span>
+        </Tooltip>
+      </template>
+      <template v-if="last">
+        <span v-if="edited || seen" aria-hidden="true">·</span>
+        <Tooltip :text="at.format(FULL_TIME)">
+          <span>{{ at.format('h:mm A') }}</span>
         </Tooltip>
       </template>
     </div>
@@ -375,8 +379,4 @@ function onContextMenu(event: MouseEvent) {
   event.preventDefault()
   menuOpen.value = true
 }
-
-const footer = computed(() =>
-  [edited.value && 'Edited', props.last && at.value.format('h:mm A')].filter(Boolean).join(' · '),
-)
 </script>
