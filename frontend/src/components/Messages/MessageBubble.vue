@@ -21,7 +21,7 @@
         <button
           v-if="reply"
           type="button"
-          class="mb-1.5 mt-1 block w-full min-w-0 border-l-2 border-outline-gray-3 text-left text-ink-gray-6 transition-colors hover:border-outline-gray-4 hover:bg-[rgba(0,0,0,0.02)] dark:hover:bg-[rgba(255,255,255,0.1)]"
+          class="mb-1.5 mt-1 block w-full min-w-0 border-s-2 border-outline-gray-3 text-start text-ink-gray-6 transition-colors hover:border-outline-gray-4 hover:bg-[rgba(0,0,0,0.02)] dark:hover:bg-[rgba(255,255,255,0.1)]"
           @click.stop="emit('jump', reply.name)"
         >
           <span class="flex min-w-0 items-center gap-2 px-2 pb-1 pt-1.5">
@@ -42,11 +42,11 @@
         />
         <div
           v-if="hoverActions"
-          class="absolute right-0 top-0 flex items-start opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100"
+          class="absolute end-0 top-0 flex items-start opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 has-[[data-state=open]]:opacity-100"
           :class="
             frosted
-              ? 'pr-2 pt-2'
-              : 'bg-gradient-to-l from-surface-gray-2 from-40% to-transparent pl-12 pr-1.5 pt-1.5'
+              ? 'pe-2 pt-2'
+              : 'bg-gradient-to-l rtl:bg-gradient-to-r from-surface-gray-2 from-40% to-transparent ps-12 pe-1.5 pt-1.5'
           "
         >
           <span
@@ -231,7 +231,7 @@ const html = computed(() => {
     download.setAttribute('role', 'button')
     download.setAttribute('aria-label', `Download ${name}`)
     link.className =
-      'my-0.5 flex w-72 max-w-full items-center gap-2.5 rounded-7 border border-outline-gray-2 bg-surface-base py-2 pl-2 pr-1.5 no-underline transition-colors hover:bg-surface-gray-1'
+      'my-0.5 flex w-72 max-w-full items-center gap-2.5 rounded-7 border border-outline-gray-2 bg-surface-base py-2 ps-2 pe-1.5 no-underline transition-colors hover:bg-surface-gray-1'
     link.setAttribute('download', name)
     link.replaceChildren(
       span(

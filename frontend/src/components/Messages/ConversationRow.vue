@@ -55,7 +55,7 @@
     </router-link>
     <div
       v-if="!isMobile"
-      class="absolute right-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100"
+      class="absolute end-1.5 top-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 has-[[data-state=open]]:opacity-100"
     >
       <DropdownMoreOptions
         :options="conversationActions(row, router)"

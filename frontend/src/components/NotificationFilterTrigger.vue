@@ -20,7 +20,7 @@
       v-if="active"
       type="button"
       :aria-label="`Clear ${label}`"
-      class="absolute right-2 top-1/2 grid size-4 -translate-y-1/2 place-content-center rounded-sm text-ink-gray-8"
+      class="absolute end-2 top-1/2 grid size-4 -translate-y-1/2 place-content-center rounded-sm text-ink-gray-8"
       @click.stop="emit('clear')"
     >
       <span class="lucide-x size-4" aria-hidden="true" />

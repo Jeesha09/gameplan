@@ -16,7 +16,7 @@
       >
         <UserAvatar size="sm" :user="item.owner" />
         <span class="truncate text-base text-ink-gray-8">{{ item.title }}</span>
-        <span class="ml-auto shrink-0 pl-3 text-sm text-ink-gray-5">
+        <span class="ms-auto shrink-0 ps-3 text-sm text-ink-gray-5">
           {{ fullName(item.owner) }} · {{ dayjsLocal(item.creation).fromNow() }}
         </span>
       </router-link>

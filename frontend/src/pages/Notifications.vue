@@ -33,7 +33,7 @@
       <div
         v-if="reserveFilters"
         :class="!showFilters && 'invisible'"
-        class="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 py-0.5 sm:mx-0 sm:ml-auto sm:w-auto sm:min-w-0 sm:px-0"
+        class="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-4 py-0.5 sm:mx-0 sm:ms-auto sm:w-auto sm:min-w-0 sm:px-0"
       >
         <NotificationFilters class="w-max" />
       </div>

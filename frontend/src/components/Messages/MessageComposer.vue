@@ -7,7 +7,7 @@
   >
     <div
       v-if="editing"
-      class="flex items-center justify-between gap-2 border-b border-outline-gray-1 py-1 pl-3 pr-1.5"
+      class="flex items-center justify-between gap-2 border-b border-outline-gray-1 py-1 ps-3 pe-1.5"
     >
       <span class="flex items-center gap-1.5 text-sm text-ink-gray-5">
         <span class="lucide-pen-line size-3.5" />
@@ -17,7 +17,7 @@
     </div>
     <div
       v-else-if="replyingTo"
-      class="flex items-start justify-between gap-2 border-b border-outline-gray-1 py-1.5 pl-3 pr-1.5"
+      class="flex items-start justify-between gap-2 border-b border-outline-gray-1 py-1.5 ps-3 pe-1.5"
     >
       <div class="min-w-0 text-sm">
         <div class="flex items-center gap-1.5 text-ink-gray-5">
@@ -50,7 +50,7 @@
       >
         <div
           v-if="item.kind === 'file'"
-          class="flex items-center gap-2 rounded-5 border border-outline-gray-2 py-1.5 pl-1.5 pr-8"
+          class="flex items-center gap-2 rounded-5 border border-outline-gray-2 py-1.5 ps-1.5 pe-8"
         >
           <span class="grid size-8 shrink-0 place-items-center rounded-5 bg-surface-gray-2">
             <span :class="fileIcon(item.file.name)" class="size-4 text-ink-gray-6" />
@@ -89,7 +89,7 @@
         <button
           type="button"
           class="absolute grid size-5 place-items-center rounded-full border border-outline-gray-2 bg-surface-base text-ink-gray-6 shadow-sm transition-colors hover:text-ink-gray-9"
-          :class="item.kind === 'file' ? 'right-2 top-1/2 -translate-y-1/2' : '-right-1.5 -top-1.5'"
+          :class="item.kind === 'file' ? 'end-2 top-1/2 -translate-y-1/2' : '-end-1.5 -top-1.5'"
           :aria-label="`Remove ${item.file.name}`"
           @click="remove(item)"
         >

@@ -16,14 +16,14 @@
       @mouseover="selectedIndex = index"
     >
       <span class="truncate">{{ item.title }}</span>
-      <span class="relative ml-auto flex shrink-0 items-center justify-end">
+      <span class="relative ms-auto flex shrink-0 items-center justify-end">
         <span class="text-ink-gray-5 transition-opacity group-hover:opacity-0">
           {{ spacePath(item.project) }}
         </span>
         <Button
           size="xs"
           label="Preview"
-          class="absolute right-0 opacity-0 group-hover:opacity-100"
+          class="absolute end-0 opacity-0 group-hover:opacity-100"
           @click.stop="command({ ...item, preview: true })"
         />
       </span>

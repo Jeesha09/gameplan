@@ -14,7 +14,7 @@
     <template #actions>
       <div class="flex items-center gap-2">
         <Button variant="subtle" theme="red" @click="emit('remove')">Remove link</Button>
-        <Button class="ml-auto" variant="outline" @click="open = false">Cancel</Button>
+        <Button class="ms-auto" variant="outline" @click="open = false">Cancel</Button>
         <Button variant="solid" @click="save">Save</Button>
       </div>
     </template>

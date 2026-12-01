@@ -68,7 +68,7 @@
     >
       <header :class="columnHeaderClass">
         <PageHeaderTitle title="Messages" />
-        <div v-if="canStartConversation" class="-mr-2 flex items-center">
+        <div v-if="canStartConversation" class="-me-2 flex items-center">
           <Tooltip text="Mark all as read">
             <Button
               variant="ghost"
@@ -100,7 +100,7 @@
             <template #default="{ open }">
               <button
                 type="button"
-                class="-ml-1.5 flex min-w-0 items-center gap-2 rounded-5 py-1 pl-1.5 pr-1 transition"
+                class="-ms-1.5 flex min-w-0 items-center gap-2 rounded-5 py-1 ps-1.5 pe-1 transition"
                 :class="open ? 'bg-surface-gray-3' : 'hover:bg-surface-gray-2'"
               >
                 <ConversationAvatar v-if="people[0]" :people="people" size="md" class="shrink-0" />

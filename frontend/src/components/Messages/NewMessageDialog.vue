@@ -50,7 +50,7 @@
         </div>
 
         <template v-else>
-          <div v-if="!searching" class="flex items-center justify-between pb-1 pl-2">
+          <div v-if="!searching" class="flex items-center justify-between pb-1 ps-2">
             <p class="text-sm-medium text-ink-gray-5">Recent</p>
             <Button variant="ghost" size="sm" @click="recentSearches = []">Clear</Button>
           </div>
@@ -58,7 +58,7 @@
             v-for="(user, index) in people"
             :key="user"
             type="button"
-            class="flex h-12 w-full items-center gap-3 rounded-5 px-2 text-left transition-colors"
+            class="flex h-12 w-full items-center gap-3 rounded-5 px-2 text-start transition-colors"
             :class="index === active ? 'bg-surface-gray-2' : 'hover:bg-surface-gray-2'"
             @mouseenter="active = index"
             @click="open(user)"
