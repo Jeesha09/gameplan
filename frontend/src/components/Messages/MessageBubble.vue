@@ -287,8 +287,13 @@ const actions = computed(() => {
             {
               class: [
                 'gap-0.5 px-0.5 pb-1 outline-none',
-                showAllReactions.value ? 'grid grid-cols-10' : 'flex items-center',
+                showAllReactions.value ? 'grid' : 'flex items-center',
               ],
+              style: showAllReactions.value
+                ? {
+                    gridTemplateColumns: `repeat(${Math.min(currentQuickReactionEmojis.value.length, 10)}, auto)`,
+                  }
+                : undefined,
             },
             showAllReactions.value
               ? currentQuickReactionEmojis.value.map((emoji) => emojiButton(emoji, close))
