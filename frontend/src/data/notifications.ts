@@ -6,6 +6,7 @@ import { onReconnect } from './online'
 import type { RouteLocationRaw } from 'vue-router'
 import type { NotificationChange } from '@/socket'
 import type { GPNotification } from '@/types/doctypes'
+import type { BadgeTier } from './badges'
 import { getCommunity } from './communities'
 import { getSpace } from './spaces'
 
@@ -125,7 +126,14 @@ export type NotificationRow = Pick<
   | 'read'
   | 'event_count'
   | 'reacted_by'
-> & { last_event_at: string }
+  | 'badge'
+> & {
+  last_event_at: string
+  /** Added by the server to Badge rows, for the medallion. */
+  badge_family?: string
+  badge_tier?: BadgeTier
+  badge_title?: string
+}
 
 export function notificationRoute(
   notification: Omit<

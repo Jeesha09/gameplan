@@ -18,6 +18,7 @@
   "conversation",
   "project",
   "team",
+  "badge",
   "read",
   "last_event_at",
   "event_count",
@@ -109,6 +110,14 @@
    "fieldtype": "Link",
    "label": "Team",
    "options": "GP Team"
+  },
+  {
+   "description": "The badge earned. Only set on Badge notifications.",
+   "fieldname": "badge",
+   "fieldtype": "Link",
+   "label": "Badge",
+   "options": "GP Badge",
+   "read_only": 1
   },
   {
    "description": "When the latest event behind this row happened. A merged row (\"3 new comments\") keeps its creation but moves this forward; the inbox orders by it.",

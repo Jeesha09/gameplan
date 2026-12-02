@@ -657,7 +657,7 @@ def get_notifications(
 ):
 	filters = frappe.parse_json(filters) or {}
 	or_filters = {field: filters.pop(field) for field in ("team", "project") if field in filters}
-	return frappe.qb.get_query(
+	rows = frappe.qb.get_query(
 		"GP Notification",
 		fields=frappe.parse_json(fields),
 		filters=filters,
@@ -667,6 +667,25 @@ def get_notifications(
 		limit=cint(limit),
 		ignore_permissions=False,
 	).run(as_dict=True)
+	add_badge_details(rows)
+	return rows
+
+
+def add_badge_details(rows):
+	"""Give Badge rows their badge's look. Members cannot read GP Badge through a join."""
+	keys = {row.badge for row in rows if row.get("badge")}
+	if not keys:
+		return
+	badges = {
+		badge.name: badge
+		for badge in frappe.get_all(
+			"GP Badge", filters={"name": ("in", list(keys))}, fields=["name", "family", "tier", "title"]
+		)
+	}
+	for row in rows:
+		badge = badges.get(row.get("badge"))
+		if badge:
+			row.update(badge_family=badge.family, badge_tier=badge.tier, badge_title=badge.title)
 
 
 # Invitation emails open in a browser navigation, so this endpoint must remain GET-reachable.

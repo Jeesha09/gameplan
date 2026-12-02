@@ -8,6 +8,14 @@
     <ListCell>
       <ReactorAvatars v-if="reactors.length" :users="reactors" />
       <UserAvatarWithHover size="2xl" :user="notification.from_user!" v-else-if="showAvatar" />
+      <BadgeMedallion
+        v-else-if="notification.type === 'Badge' && notification.badge_family"
+        size="md"
+        :tooltip="false"
+        :family="notification.badge_family"
+        :tier="notification.badge_tier || 'Bronze'"
+        :title="notification.badge_title || ''"
+      />
       <div
         class="grid size-10 place-items-center rounded-[8px] bg-surface-gray-2 group-hover:bg-surface-base"
         v-else
@@ -76,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import BadgeMedallion from '@/components/Badges/BadgeMedallion.vue'
 import CensoredText from '@/components/CensoredText.vue'
 import { computed } from 'vue'
 import { isOnline } from '@/data/online'

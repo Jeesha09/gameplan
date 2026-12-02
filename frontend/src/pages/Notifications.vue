@@ -149,7 +149,7 @@ const toolbarEl = ref<HTMLElement | null>(null)
 const { height: toolbarHeight } = useElementSize(toolbarEl, undefined, { box: 'border-box' })
 const sessionUser = useSessionUser()
 
-const notificationFields: (keyof NotificationRow)[] = [
+const notificationFields = [
   'name',
   'from_user',
   'reacted_by',
@@ -165,7 +165,9 @@ const notificationFields: (keyof NotificationRow)[] = [
   'conversation',
   'project',
   'team',
-]
+  // The server adds the badge's family, tier and title to Badge rows.
+  'badge',
+] as const
 
 const filtersChangedSinceLoad = ref(false)
 watch(notificationFilters, () => (filtersChangedSinceLoad.value = true), { deep: true })
@@ -382,7 +384,7 @@ function useNotificationList(read: 0 | 1, cacheKey: string) {
     doctype: 'GP Notification',
     url: '/api/v2/method/gameplan.api.get_notifications',
     filters: () => ({ to_user: sessionUser.name, read, ...notificationListFilters() }),
-    fields: notificationFields,
+    fields: [...notificationFields],
     orderBy: 'last_event_at desc',
     // The page has no pagination control, so the window has to be wide enough to hold a
     // realistic backlog. `useList.reload()` refetches at the current offset and appends,
