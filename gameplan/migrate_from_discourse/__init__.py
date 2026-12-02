@@ -920,7 +920,7 @@ TRUST_LEVEL_FIELDS = [
 
 def migrate_trust_levels():
 	load_id_map("users")
-	grace_until = utc_now() + timedelta(days=trust_levels.config().regular_grace_days)
+	grace_until = utc_now() + timedelta(days=trust_levels.config().level3_grace_days)
 	last_id = 0
 	while rows := get_trust_levels(last_id, config.batch_size):
 		last_id = rows[-1].id
@@ -929,8 +929,8 @@ def migrate_trust_levels():
 		stamp, values = now(), []
 		for user, row in people.items():
 			locked = int(bool(config.lock_trust_levels or row.manual_locked_trust_level is not None))
-			level = min(row.trust_level, trust_levels.LEADER)
-			grace = grace_until if level == trust_levels.REGULAR and not locked else None
+			level = min(row.trust_level, trust_levels.LEVEL_4)
+			grace = grace_until if level == trust_levels.LEVEL_3 and not locked else None
 			values.append((user, "Administrator", stamp, stamp, "Administrator", user, level, locked, grace))
 			outcomes["trust_levels", trust_levels.LEVELS[level]] += 1
 		outcomes["trust_levels", "skipped"] += len(rows) - len(people)
