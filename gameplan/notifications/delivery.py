@@ -9,10 +9,12 @@ from frappe.utils import get_datetime, get_url, now_datetime
 
 from gameplan.email_digest import (
 	GAMEPLAN_LOGO_PATH,
-	format_notification_item,
+	avatar_context,
 	get_digest_preferences_url,
 	get_signed_digest_url,
 	get_user_avatar_map,
+	location_text,
+	notification_path,
 )
 from gameplan.notifications.away import (
 	is_away,
@@ -25,6 +27,8 @@ from gameplan.notifications.away import (
 )
 from gameplan.notifications.preferences import profile_prefs
 from gameplan.permissions import can_view_space
+from gameplan.utils import html_to_text_preview
+from gameplan.watched_word_matching import censor
 
 MENTION_TYPES = ("Mention", "Rich Quote")
 CLOSING_GRACE = timedelta(hours=1)
@@ -205,8 +209,21 @@ def batch_context(user: str, rows: list) -> dict:
 	return {
 		**base,
 		"summary": [],
-		"mentions": [format_notification_item(row, avatar_map, user) for row in mentions],
-		"others": [format_notification_item(row, avatar_map, user) for row in others],
+		"mentions": [batch_item(row, avatar_map, user) for row in mentions],
+		"others": [batch_item(row, avatar_map, user) for row in others],
+	}
+
+
+def batch_item(row, avatar_map, user: str) -> dict:
+	"""One line of the batch: what happened as the title, and where, unless the title says it."""
+	target = censor(row.team, row.discussion_title) if row.discussion_title else row.task_title or row.type
+	message = censor(row.team, html_to_text_preview(row.message, 160)) or row.type
+	return {
+		"title": message or "Untitled",
+		"description": "" if target and target in message else (target or ""),
+		"metadata": location_text(row.team_title, row.project_title),
+		"url": get_signed_digest_url(user, notification_path(row)),
+		"avatar": avatar_context(row.from_user, row.from_user_full_name, avatar_map),
 	}
 
 

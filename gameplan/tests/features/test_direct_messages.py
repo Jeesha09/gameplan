@@ -946,11 +946,14 @@ class TestNotifications(DirectMessagesTestCase):
 		self.assertEqual(frappe.db.get_value("GP Notification", other.name, "read"), 0)
 
 	def test_stays_out_of_emails(self):
-		from gameplan.email_digest import get_unread_notifications
+		from frappe.utils import add_days, now_datetime
+
+		from gameplan.email_digest import get_unread_mentions
 		from gameplan.notifications.delivery import deliverable_rows
 
 		self.start()
-		types = {row.type for row in get_unread_notifications(self.second_member.name)}
+		since = add_days(now_datetime(), -1)
+		types = {row.type for row in get_unread_mentions(self.second_member.name, since)}
 		self.assertNotIn(dm.NOTIFICATION_TYPE, types)
 		types = {row.type for row in deliverable_rows(self.second_member.name)}
 		self.assertNotIn(dm.NOTIFICATION_TYPE, types)
