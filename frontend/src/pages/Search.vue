@@ -701,7 +701,7 @@ watch(
     ...((activeFilters.value.owner || []) as string[]),
   ],
   async (names) => {
-    if (useSessionUser().isGuest) return
+    if (publicVisitor.value || useSessionUser().isGuest) return
     const listed = filterOptions.data?.authors ?? {}
     const missing = [...new Set(names)].filter(
       (name) => !(name in listed) && !lookedUpAuthors.has(name),

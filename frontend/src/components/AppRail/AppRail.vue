@@ -144,7 +144,7 @@ interface RailShortcut {
 const router = useRouter()
 const activeRoute = useActiveNavRoute()
 const sessionUser = useSessionUser()
-loadMemberCount()
+if (!isAnonymousVisitor()) loadMemberCount()
 
 const communityScrollEl = useTemplateRef<HTMLElement>('communityScrollEl')
 const showTopGradient = ref(false)
