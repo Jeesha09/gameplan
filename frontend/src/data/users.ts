@@ -29,6 +29,8 @@ let restrictionExpiryTimer: ReturnType<typeof setTimeout> | undefined
 let usersByName = reactive<Record<string, UserInfo>>({})
 
 export interface UserInfo {
+  /** The person's first favourite badge, while badges are on. */
+  favorite_badges?: import('./badges').FavoriteBadge[]
   banned_communities?: string[]
   community_restrictions?: { community: string; reason: string; expires_at?: string }[]
   name: string
@@ -228,7 +230,7 @@ export interface UserSearchParams {
   query?: string
   start?: number
   limit?: number
-  order_by?: 'relevance' | 'full_name' | 'creation' | 'role'
+  order_by?: 'relevance' | 'full_name' | 'creation' | 'role' | 'trust_level'
   descending?: boolean
   include_guests?: boolean
   include_disabled?: boolean
