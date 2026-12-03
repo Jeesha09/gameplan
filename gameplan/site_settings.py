@@ -20,7 +20,6 @@ GP_FIELDS = (
 	"min_post_length",
 	"restrict_content_management",
 	"tags_enabled",
-	"tag_create_role",
 	"polls_enabled",
 	"direct_messages_enabled",
 	"direct_message_role",
@@ -43,6 +42,7 @@ MASK = "********"
 MB = 1024 * 1024
 MAX_QUICK_REACTIONS = 20
 ALL_MEMBERS = "All members"
+STAFF = "Moderators and admins"
 
 
 def settings_doc():
@@ -235,6 +235,7 @@ def set_gp_setting(doc, key, value):
 	doc.set(key, value)
 
 
+
 def boot_settings():
 	"""What the app needs at load to draw the site's logos and hide features that are off."""
 	doc = settings_doc()
@@ -274,9 +275,7 @@ def has_community_role(role, team, user=None):
 		return True
 	if role == "Admins only" or not team:
 		return False
-	if is_community_admin(user, team):
-		return True
-	return role == "Community staff and up" and is_community_moderator(user, team)
+	return is_community_admin(user, team) or is_community_moderator(user, team)
 
 
 def is_community_staff_anywhere(user):
@@ -297,12 +296,12 @@ def can_start_conversations(user=None):
 	role = settings_doc().direct_message_role or ALL_MEMBERS
 	if role == ALL_MEMBERS or gameplan.is_admin(user):
 		return True
-	if role == "Community staff and up":
+	if role == STAFF:
 		return is_community_staff_anywhere(user)
 	level = level_of(user)
 	if level is None:
 		return True
-	return level >= (1 if role == "Level 1 and up" else 2)
+	return level >= (1 if role == "Trust level 1 and up" else 2)
 
 
 def can_invite_people(user=None):
@@ -313,7 +312,7 @@ def can_invite_people(user=None):
 	role = settings_doc().invite_role
 	if role == "All members":
 		return "Gameplan Member" in frappe.get_roles(user)
-	if role == "Community and site admins":
+	if role == "Admins and Community admins":
 		return bool(frappe.db.exists("GP Member", {"user": user, "parenttype": "GP Team", "is_admin": 1}))
 	return False
 
@@ -386,8 +385,6 @@ def check_tag_creation(doc):
 		return
 	if not feature_enabled("tags_enabled"):
 		frappe.throw("Tags are turned off on this site.")
-	if not has_community_role(settings_doc().tag_create_role, content_team(doc)):
-		frappe.throw("You cannot create new tags. Pick an existing one.")
 
 
 def require_search_enabled():
