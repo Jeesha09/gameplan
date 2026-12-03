@@ -130,6 +130,15 @@ class TestPublicSEO(GameplanTestCase):
 		self.assertEqual(feed.rows, [])
 		self.assertEqual(self.sitemap(section="discussions")["links"], [])
 
+	def test_share_image_is_served_only_for_public_discussions(self):
+		with public_access(), self.as_request("/api/method/gameplan.share_cards.image", user="Guest"):
+			response = share_image(str(self.post.name))
+			self.assertEqual(response.mimetype, "image/png")
+			self.assertEqual(response.headers["Cache-Control"], "private, no-store")
+			self.assertEqual(Image.open(BytesIO(response.data)).size, (1200, 630))
+			with self.assertRaises(frappe.DoesNotExistError):
+				share_image(str(self.hidden.name))
+
 	def test_signed_in_private_pages_have_no_public_payload(self):
 		self.assertIsNone(self.page(discussion_path(self.hidden), user=self.admin.name))
 

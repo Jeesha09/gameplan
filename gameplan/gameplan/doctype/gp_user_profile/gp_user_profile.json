@@ -221,6 +221,7 @@
    "label": "Direct Messages Enabled"
   },
   {
+   "default": "0",
    "fieldname": "show_all_discussions",
    "fieldtype": "Check",
    "label": "Show All Discussions"

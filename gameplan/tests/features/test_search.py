@@ -646,7 +646,7 @@ class TestSearchIndexLifecycle(IsolatedSearchIndex, GameplanTestCase):
 		inaccessible_space = create_space(
 			"Browse Inaccessible Search Space",
 			self.community,
-			visibility="Member Access",
+			visibility=VISIBILITY_MEMBER_ACCESS,
 			members=[self.member],
 		)
 		hidden = self.create_discussion(
@@ -664,7 +664,7 @@ class TestSearchIndexLifecycle(IsolatedSearchIndex, GameplanTestCase):
 		inaccessible_space = create_space(
 			"Injection Inaccessible Search Space",
 			self.community,
-			visibility="Member Access",
+			visibility=VISIBILITY_MEMBER_ACCESS,
 			members=[self.member],
 		)
 		self.create_discussion(

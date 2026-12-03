@@ -66,7 +66,6 @@ PUBLIC_FIELDS = {
 		"spam_removed_at",
 	},
 	"GP Comment": {
-		"highlighted_at",
 		"content",
 		"reference_doctype",
 		"reference_name",
@@ -75,6 +74,7 @@ PUBLIC_FIELDS = {
 		"hidden_at",
 		"auto_hidden",
 		"spam_removed_at",
+		"highlighted_at",
 	},
 	"GP Poll": {
 		"title",
