@@ -73,6 +73,7 @@
             <div class="flex w-max gap-2 items-center *:shrink-0">
               <!-- Authors Filter -->
               <MultiSelect
+                v-if="!publicVisitor"
                 :options="authorOptions"
                 v-model:query="filterQueries.owner"
                 :filterable="false"
@@ -178,23 +179,9 @@
                 </template>
               </MultiSelect>
 
-              <!-- Document Type Filter -->
-              <MultiSelect
-                variant="outline"
-                :options="doctypesFilterOptions"
-                :model-value="activeFilters.doctype || []"
-                @update:model-value="(values) => updateFilter('doctype', values)"
-                placeholder="Type"
-              >
-                <template #item-suffix="{ item }">
-                  <span v-if="(item.count ?? 0) > 0" class="text-xs text-ink-gray-5">{{
-                    item.count
-                  }}</span>
-                </template>
-              </MultiSelect>
-
               <!-- Tags Filter -->
               <MultiSelect
+                v-if="!publicVisitor"
                 variant="outline"
                 :options="tagOptions"
                 v-model:query="filterQueries.tags"
@@ -236,7 +223,7 @@
           <!-- Search Summary -->
           <div v-if="!search.error" class="mt-1 text-sm flex items-center justify-between min-h-6">
             <div>
-              <template v-if="!search.error && newSearch && query.length > 3">
+              <template v-if="newSearch && query.length > 3">
                 <p class="text-ink-gray-6">Press enter to search</p>
               </template>
               <template v-else-if="search.loading">
@@ -313,7 +300,6 @@
           v-bind="offlineFailure"
           @retry="submit()"
         />
-
         <LoadError
           v-else-if="search.error"
           class="mt-5"
@@ -763,34 +749,6 @@ const authorsFilterOptions = computed(() => {
       count: authorCounts.get(user.name) || 0,
     }))
     .sort((a, b) => b.count - a.count)
-})
-
-const doctypesFilterOptions = computed(() => {
-  // Convert the doctypes dict from API to a Map for lookups
-  const doctypeCounts = new Map()
-  if (filterOptions.data?.doctypes) {
-    Object.entries(filterOptions.data.doctypes).forEach(([doctypeName, count]) => {
-      doctypeCounts.set(doctypeName, count)
-    })
-  }
-
-  // Static mapping of doctypes with their display labels
-  const doctypeMapping = [
-    { value: 'GP Discussion', label: 'Discussion' },
-    { value: 'GP Task', label: 'Task' },
-    { value: 'GP Page', label: 'Page' },
-    { value: 'GP Comment', label: 'Comment' },
-  ]
-
-  return doctypeMapping
-    .filter(
-      (doctype) => !publicVisitor.value || ['GP Discussion', 'GP Comment'].includes(doctype.value),
-    )
-    .map((doctype) => ({
-      value: doctype.value,
-      label: doctype.label,
-      count: doctypeCounts.get(doctype.value) || 0,
-    }))
 })
 
 const tagsFilterOptions = computed(() => {

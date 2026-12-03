@@ -11,8 +11,15 @@
       <PageHeaderMobileTitle :title="feedTitle" />
       <span class="size-4 shrink-0 text-ink-gray-5 lucide-chevron-down" aria-hidden="true" />
     </button>
-    <template v-if="publicVisitor" #suffix>
-      <PublicLoginButtons />
+    <template #suffix>
+      <PublicLoginButtons v-if="publicVisitor" />
+      <Button
+        v-else
+        variant="solid"
+        icon-left="lucide-plus"
+        label="New"
+        :route="{ name: 'NewDiscussion', params: { communityId } }"
+      />
     </template>
   </PageHeaderMobile>
 
@@ -87,9 +94,8 @@ import DiscussionFeedBar from '@/components/DiscussionFeedBar.vue'
 import DiscussionList from '@/components/DiscussionList.vue'
 import LastPostReminder from '@/components/LastPostReminder.vue'
 import PublicLoginButtons from '@/components/Public/PublicLoginButtons.vue'
-import { communityFeedKey } from '@/data/discussions'
+import { communityFeedKey, reloadDiscussionLists } from '@/data/discussions'
 import { communityState } from '@/data/communityState'
-import { reloadDiscussionLists } from '@/data/discussions'
 import { useCommunity } from '@/data/communities'
 import { feedEmptyStates, feedTitles, type FeedType } from '@/data/discussionFeeds'
 import { discussionOrderBy } from '@/data/discussionSort'

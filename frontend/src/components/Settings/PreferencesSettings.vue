@@ -288,6 +288,11 @@ const hideInactiveSpaces = computed({
   set: (value: boolean) => setHideInactiveSpaces(value),
 })
 
+const showAllDiscussions = computed({
+  get: () => currentShowAllDiscussions.value,
+  set: (value: boolean) => setShowAllDiscussions(value),
+})
+
 const blockedUsers = ref<string[]>([])
 if (!sessionUser.isGuest) getBlockedUsers().then((users) => (blockedUsers.value = users))
 
@@ -314,11 +319,6 @@ async function saveDirectMessages(enabled: boolean) {
     savingDirectMessages.value = false
   }
 }
-
-const showAllDiscussions = computed({
-  get: () => currentShowAllDiscussions.value,
-  set: (value: boolean) => setShowAllDiscussions(value),
-})
 
 const selectedBadgeStyle = computed({
   get: () => currentSidebarBadgeStyle.value,

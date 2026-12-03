@@ -30,8 +30,8 @@ import QuoteReplyButton from '@/components/RichQuoteExtension/QuoteReplyButton.v
 import { useRichQuotes, useBacklinkRefresh } from '@/components/RichQuoteExtension/useRichQuotes'
 import { commentExtensions } from './commentExtensions'
 import { hasPollBlock } from '@/components/PollBlock/poll-draft'
-import { siteSettings } from '@/data/siteSettings'
 import { hasPendingUpload } from '@/utils'
+import { siteSettings } from '@/data/siteSettings'
 
 // gameplan's comment box: the lighter CommentKit (no toc / iframe) + tables +
 // @-mentions + #-tags + RichQuote + slash commands. The shared `gameplanToolbar`
@@ -201,7 +201,9 @@ function canInsertCodeBlock(editor: Editor) {
     </template>
     <template v-if="editable" #bottom="{ editor: e }">
       <!-- The slot yields null until the editor mounts, and every control here
-      needs one. Same guard as the #top slot above. -->
+      needs one. Same guard as the #top slot above. The error gets its own line,
+      right-aligned over Discard and Submit, so a long sentence cannot squeeze the toolbar. -->
+      <ErrorMessage v-if="e && error" class="mt-2 text-end" :message="error" />
       <div v-if="e" class="mt-2 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
         <ScrollArea orientation="horizontal" class="min-w-0">
           <div class="flex items-center gap-1">

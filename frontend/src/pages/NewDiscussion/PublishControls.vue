@@ -68,10 +68,10 @@ const {
   author,
   deleteDraft,
   canPublish,
-  postingWait,
-  postingMessage,
   pollReady,
   uploading,
+  postingWait,
+  postingMessage,
 } = useNewDiscussionContext()
 
 const blockedReason = computed(() => {

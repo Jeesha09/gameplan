@@ -116,6 +116,7 @@ export type NotificationRow = Pick<
   | 'type'
   | 'message'
   | 'from_user'
+  | 'reacted_by'
   | 'discussion'
   | 'comment'
   | 'poll'

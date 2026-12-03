@@ -1,10 +1,9 @@
-import { ref, watch } from 'vue'
+import { type MaybeRefOrGetter, ref, watch } from 'vue'
 import { revalidateOnReconnect } from '@/data/offline/resources'
 import { type CacheKey, type UseListOptions, useCall, useDoc, useList } from 'frappe-ui'
 import { useDocumentVisibility } from '@vueuse/core'
 import { isAnonymousVisitor } from '@/utils/publicAccess'
 import { GPDiscussion } from '@/types/doctypes'
-import type { MaybeRefOrGetter } from 'vue'
 import type { DiscussionNotificationState } from '@/data/notificationPreferences'
 import type { FeedType } from './discussionFeeds'
 import { createSharedDoc } from './sharedDoc'
@@ -177,6 +176,8 @@ const sharedDiscussion = createSharedDoc((name: string) => {
       unhighlightComment: 'unhighlight_comment',
     },
   })
+  // Read markers belong to the reader, so they skip the write check: a banned member can
+  // still mark a discussion read.
   return Object.assign(discussion, {
     trackVisit: useCall({
       url: '/api/method/gameplan.api.set_discussion_read_state',

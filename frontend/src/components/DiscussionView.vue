@@ -227,9 +227,9 @@
               @change="onPostEditorChange"
             />
             <ErrorMessage
-              v-if="editingPost"
+              v-if="editingPost && postDiscardError"
               class="mt-2"
-              :message="extractServerMessage(postDiscardError)"
+              :message="errorText(postDiscardError, 'Could not discard your draft. Try again.')"
             />
           </div>
           <div class="mt-3" v-show="!editingPost">
@@ -456,7 +456,6 @@ import {
 } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import {
-  dayjsLocal,
   PageHeaderMobile,
   PageHeader,
   Combobox,
@@ -1080,18 +1079,6 @@ const activityVersion = computed(
   () => `${discussion.doc?.modified}|${highlightedReply.value?.highlighted_at ?? ''}`,
 )
 
-function highlightComment(comment: string) {
-  discussion.highlightComment.submit({ comment })
-}
-
-function unhighlightComment(comment: string) {
-  discussion.unhighlightComment.submit({ comment })
-}
-
-function onNewActivity(action: string) {
-  if (action === 'Comment Highlighted' || action === 'Comment Unhighlighted') discussion.reload()
-}
-
 function moderateDiscussion(spam = false) {
   const restore = !spam && Boolean(discussion.doc?.hidden_at || discussion.doc?.spam_removed_at)
   const label = restore ? 'Restore discussion' : spam ? 'Delete spam' : 'Hide discussion'
@@ -1141,6 +1128,18 @@ const showHeaderActions = computed(
 const headerActions = computed(() =>
   actionGroups.value.flat().filter((action) => !action.hideInHeader),
 )
+
+function highlightComment(comment: string) {
+  discussion.highlightComment.submit({ comment })
+}
+
+function unhighlightComment(comment: string) {
+  discussion.unhighlightComment.submit({ comment })
+}
+
+function onNewActivity(action: string) {
+  if (action === 'Comment Highlighted' || action === 'Comment Unhighlighted') discussion.reload()
+}
 
 function toggleBookmark() {
   const bookmarked = Boolean(discussion.doc?.is_bookmarked)

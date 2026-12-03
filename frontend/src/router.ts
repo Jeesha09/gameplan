@@ -993,7 +993,7 @@ function sendToLogin(to: RouteLocationNormalized) {
 async function resolveRoute(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
-): Promise<RouteLocationRaw | undefined> {
+): Promise<RouteLocationRaw | false | undefined> {
   // Wait only for the first load. Gating on `users.isFinished` would also block every
   // navigation behind a background reload of the user list (see `usersReady`).
   if (!usersReady.value) {
@@ -1159,6 +1159,8 @@ async function ensureCommunityDataLoaded() {
   if (isAnonymousVisitor()) {
     await until(() => !communities.hasNextPage || Boolean(communities.error)).toBe(true)
   }
+  // Offline, the home route is picked from the cached lists, so wait for any that are cached.
+  // A network error counts as offline too: navigator.onLine can lag after a reload.
   if (isNetworkUnreliable()) {
     await Promise.all([waitForCachedData(communities), waitForCachedData(spaces)])
   }
@@ -1252,7 +1254,7 @@ function redirectCurrentRouteToCommunity(to: RouteLocationNormalized, communityI
 async function getCanonicalContentRoute(
   to: RouteLocationNormalized,
   from: RouteLocationNormalized,
-): Promise<RouteLocationRaw | undefined> {
+): Promise<RouteLocationRaw | false | undefined> {
   const descriptor = getContentRouteDescriptor(to)
   if (!descriptor) return
 

@@ -22,7 +22,6 @@ export interface ThreadPolls {
 
 export const threadPollsKey: InjectionKey<ThreadPolls> = Symbol('threadPolls')
 
-/** What a poll card needs. Shared by the thread's polls and the opening post's poll. */
 export { POLL_FIELDS } from '@/data/discussionTimeline'
 
 export function emptyPollDraft(): PollDraft {

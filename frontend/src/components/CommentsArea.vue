@@ -38,7 +38,7 @@
           v-if="item.doctype == 'GP Comment'"
           class="pt-14 sm:pt-0"
           :ref="($comment) => setItemRef($comment, item)"
-          :comment="item"
+          :comment="item as GPComment"
           :space="space"
           :highlight="
             highlightedItem?.doctype == item.doctype && highlightedItem?.name == item.name
@@ -121,7 +121,7 @@
           ]"
         >
           <p
-            v-if="slowStatus?.seconds && (!postingWait || slowWait > postingWait)"
+            v-if="slowStatus?.seconds && !closed && (!postingWait || slowWait > postingWait)"
             class="mb-2 text-base text-ink-gray-6"
             data-testid="slow-mode-status"
           >
@@ -397,10 +397,10 @@ const {
 
 const emit = defineEmits<{
   'composer-resize': []
+  reopen: []
   'highlight-comment': [comment: string]
   'unhighlight-comment': [comment: string]
   'new-activity': [action: string]
-  reopen: []
 }>()
 
 const router = useRouter()
@@ -624,8 +624,8 @@ const postErrorText = computed(() => {
   if (discardError.value) {
     return errorText(discardError.value, "Couldn't discard your draft. Try again.")
   }
-  // A failed insert rejects, so its error is already in replyError, which Discard clears.
-  const error = replyError.value
+  // Replies go through the approvals endpoint, so a failed post lands in replyError.
+  const error = replyError.value || comments.insert.error
   return error
     ? errorText(error, "Couldn't post your comment. Your text is kept, so try again.")
     : null

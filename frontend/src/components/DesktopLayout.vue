@@ -62,8 +62,8 @@ import { settingsBackgroundPath } from '@/components/Settings'
 import { isSettingsRoute } from '@/components/Settings/overlayHistory'
 import { getHomeRoute } from '@/router'
 import { expiryLabel } from '@/data/restrictions'
-import { navigationTarget } from '@/utils/navigationTarget'
 import { isPublicVisitor } from '@/utils/publicAccess'
+import { navigationTarget } from '@/utils/navigationTarget'
 
 const route = useRoute()
 const router = useRouter()

@@ -93,14 +93,14 @@ export interface GPUserProfile extends DocType {
   quick_reaction_emojis?: any
   /** Sidebar Badge Style: Select */
   sidebar_badge_style?: 'Unread count' | 'Dot'
-  /** Direct Messages Enabled: Check */
-  direct_messages_enabled?: 0 | 1
   /** Show All Discussions: Check */
   show_all_discussions: 0 | 1
   /** Space Sidebar Sort: Select */
   space_sidebar_sort?: 'Recent activity' | 'Alphabetical'
   /** Hide Inactive Spaces: Check */
   hide_inactive_spaces: 0 | 1
+  /** Direct Messages Enabled: Check */
+  direct_messages_enabled?: 0 | 1
   /** Email Digest Frequency: Select */
   email_digest_frequency?: 'Off' | 'Weekly'
   /** Email Digest Day of Week: Select */
@@ -391,6 +391,7 @@ export interface GPComment extends DocType {
   highlighted_by?: string
   /** Highlighted At: Datetime */
   highlighted_at?: string
+  /** Hidden Automatically: Check */
   auto_hidden?: 0 | 1
   /** Tags: Table (GP Tag Link) */
   tags: GPTagLink[]

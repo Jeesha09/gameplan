@@ -90,8 +90,8 @@ import UnseenDot from './Changelog/UnseenDot.vue'
 import { hasUnseenEntries } from '@/data/changelog'
 import { messagesEnabled, unreadConversations } from '@/data/messages'
 import { readOnlyMode } from '@/data/readOnlyMode'
-import { useActiveNavRoute } from '@/utils/navigationTarget'
 import { isPublicVisitor } from '@/utils/publicAccess'
+import { useActiveNavRoute } from '@/utils/navigationTarget'
 
 const route = useRoute()
 const router = useRouter()

@@ -110,8 +110,8 @@ const pages = useList<Page>({
   fields: ['name', 'creation', 'title', 'content', 'slug', 'project', 'team', 'modified', 'owner'],
   filters: props.listOptions.filters,
   orderBy: props.listOptions.orderBy,
-  // Keyed on the resolved filters, like TaskList: a getter would stringify to `{}`.
   limit: props.listOptions.limit,
+  // Keyed on the resolved filters, like TaskList: a getter would stringify to `{}`.
   cacheKey: ['Pages', toValue(props.listOptions.filters) ?? {}],
 })
 const loadFailure = useLoadFailure(pages, 'pages')

@@ -1,6 +1,6 @@
 import { ref, computed, onMounted, provide, inject, watch, type InjectionKey } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
-import { call, dayjs, dayjsLocal, getConfig, toast } from 'frappe-ui'
+import { call, dialog, dayjs, dayjsLocal, getConfig, toast } from 'frappe-ui'
 import { useOwnedRouteWrites } from '@/composables/useOwnedRouteWrites'
 import { useDraftSync } from '@/data/useDraftSync'
 import { hasContent } from '@/data/draftStore'
@@ -10,12 +10,13 @@ import { canPostInSpace, getSpace } from '@/data/spaces'
 import { refuseOffline } from '@/data/offline/requests'
 import { useSessionUser, useUser } from '@/data/users'
 import { tags } from '@/data/tags'
+import type { GPDiscussion } from '@/types/doctypes'
 import { errorText, hasPendingUpload, isEditorContentEmpty } from '@/utils'
 import { isPollDraftReady, pollDraftInContent } from '@/components/PollBlock/poll-draft'
 import { captureError } from '@/utils/errorReporting'
 import { createRequestKey } from '@/utils/requestKey'
-import { usePostingLimit } from '@/data/postingLimits'
 import { confirmDelete } from '@/utils/confirmDelete'
+import { usePostingLimit } from '@/data/postingLimits'
 
 const PUBLISH_DRAFT = 'gameplan.gameplan.doctype.gp_draft.gp_draft.publish_draft'
 const SCHEDULE_DRAFT = 'gameplan.gameplan.doctype.gp_draft.gp_draft.schedule_draft'
@@ -326,10 +327,10 @@ export function useNewDiscussion() {
       let discussionId: string | undefined
       let queued = false
       const draftRowName = draft.saved.value ? draft.name.value : null
-      if (draft.saved.value ? draft.name.value : null) {
+      if (draftRowName) {
         isPublishingSuccessfully.value = true
         const result = await call<string | { doctype: string; name: string }>(PUBLISH_DRAFT, {
-          name: draft.saved.value ? draft.name.value : null,
+          name: draftRowName,
         })
         queued = typeof result === 'object' && result.doctype === 'GP Submission'
         discussionId = typeof result === 'object' ? result.name : result
