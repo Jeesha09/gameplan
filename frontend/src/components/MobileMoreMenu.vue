@@ -170,6 +170,7 @@ const itemGroups = computed<MoreItemGroup[]>(() => {
       onClick: openChangelog,
       unseen: hasUnseenEntries.value,
     },
+    { label: 'Community guidelines', icon: 'lucide-book-open', route: { name: 'Guidelines' } },
   ]
 
   return [

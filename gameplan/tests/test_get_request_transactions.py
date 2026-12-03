@@ -123,6 +123,7 @@ READ_ONLY_ENDPOINTS = frozenset(
 		"gameplan.api.get_public_user_info",
 		"gameplan.public_access.realtime_has_permission",
 		"gameplan.guest_payload.can_view_presence",
+		"gameplan.site_settings.get_guidelines",
 		# Streams one file the caller may read.
 		"gameplan.api.public_file",
 		# The public view's lists: permission-checked, cleaned reads.

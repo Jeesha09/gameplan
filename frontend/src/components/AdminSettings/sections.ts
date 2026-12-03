@@ -12,6 +12,7 @@ export type AdminSettingType =
   | 'password'
   | 'image'
   | 'emojis'
+  | 'guidelines'
 
 export interface AdminSetting {
   key: string
@@ -61,8 +62,6 @@ const fileTypes = [
   'txt',
   'json',
 ]
-
-const pages = ['None', 'Community guidelines', 'Terms of service', 'Privacy policy']
 
 export const postingLimitPrefix = 'posting_limits_'
 export const trustPrefix = 'trust_'
@@ -170,15 +169,14 @@ export const adminSections: AdminSection[] = [
         ],
       },
       {
-        heading: 'Guidelines & legal',
+        heading: 'Guidelines',
         settings: [
           {
-            key: 'guidelines_page',
+            key: 'community_guidelines',
             label: 'Community guidelines',
-            type: 'select',
-            default: 'None',
-            options: pages,
-            description: 'Linked from the footer and the sign-up form',
+            type: 'guidelines',
+            default: '',
+            description: 'Linked from the sign-up form',
           },
         ],
       },

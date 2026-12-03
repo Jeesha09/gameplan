@@ -357,6 +357,12 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true },
   },
   {
+    path: '/guidelines',
+    name: 'Guidelines',
+    component: () => import('@/pages/Guidelines.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/404',
     name: 'NotFound',
     component: () => import('@/pages/NotFound.vue'),
@@ -935,8 +941,10 @@ router.beforeEach(async (to, from) => {
   saveAndRestoreScrollPosition(to, from)
 
   // `meta.public` marks a page anonymous visitors may read, which still needs the guards
-  // below. Only the invitation error page stands outside the app and skips them.
+  // below. Only the invitation error page, and the guidelines for a signed-out visitor
+  // while public access is off, stand outside the app and skip them.
   if (to.name === 'InvitationInvalid') return true
+  if (to.name === 'Guidelines' && !session.isLoggedIn && !publicAccessEnabled()) return true
 
   if (to.name === 'Login' && session.isLoggedIn) {
     return { name: 'Home' }

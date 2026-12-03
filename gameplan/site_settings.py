@@ -3,7 +3,7 @@ import re
 
 import frappe
 from frappe.core.api.file import get_max_file_size
-from frappe.utils import cint, strip_html
+from frappe.utils import cint, now_datetime, strip_html
 
 import gameplan
 from gameplan.api import require_admin
@@ -26,6 +26,7 @@ GP_FIELDS = (
 	"everyone_mention_role",
 	"search_enabled",
 	"unsplash_access_key",
+	"community_guidelines",
 )
 WEBSITE_FIELDS = {"logo": "app_logo", "favicon": "favicon"}
 CHECKS = {
@@ -138,6 +139,7 @@ def get_settings():
 	values["allowed_file_types"] = [line.strip().lower() for line in extensions.splitlines() if line.strip()]
 	values["max_upload_mb"] = get_max_file_size() // MB
 	values["public_access"] = bool(cint(frappe.conf.get(PUBLIC_ACCESS_CONFIG_KEY)))
+	values["guidelines_updated_at"] = str(doc.guidelines_updated_at or "")
 	return values
 
 
@@ -232,8 +234,21 @@ def set_gp_setting(doc, key, value):
 	elif key == "blocked_email_domains":
 		domains = [line.strip().lstrip("@").lower() for line in (value or "").splitlines() if line.strip()]
 		value = "\n".join(dict.fromkeys(domains))
+	elif key == "community_guidelines":
+		value = value if strip_html(value or "").strip() else ""
+		if value != (doc.community_guidelines or ""):
+			doc.guidelines_updated_at = now_datetime() if value else None
 	doc.set(key, value)
 
+
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def get_guidelines():
+	"""Return the Community guidelines and when they were last edited. Anyone can read them."""
+	doc = settings_doc()
+	return {
+		"content": doc.community_guidelines or "",
+		"updated_at": str(doc.guidelines_updated_at or ""),
+	}
 
 
 def boot_settings():

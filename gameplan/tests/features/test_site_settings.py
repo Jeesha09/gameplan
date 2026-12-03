@@ -12,6 +12,7 @@ from gameplan.api import invite_by_email, search_sqlite
 from gameplan.public_access import PUBLIC_ACCESS_CONFIG_KEY
 from gameplan.site_settings import (
 	check_email_domain,
+	get_guidelines,
 	get_settings,
 	save_setting,
 	save_settings,
@@ -204,6 +205,44 @@ class TestFeatureSwitches(SiteSettingsTestCase):
 		self.configure(search_enabled=0)
 		with self.as_user(self.member):
 			self.assertRaises(frappe.PermissionError, search_sqlite, "anything")
+
+
+SIGNUP_TEMPLATE = "gameplan/templates/signup.html"
+
+
+class TestGuidelines(SiteSettingsTestCase):
+	def test_admins_write_guidelines_and_anyone_reads_them(self):
+		with self.as_user(self.member):
+			self.assertRaises(frappe.PermissionError, save_setting, "community_guidelines", "<p>Mine</p>")
+		self.configure(community_guidelines="<p>Be kind</p>")
+		with self.as_user("Guest"):
+			guidelines = get_guidelines()
+		self.assertEqual(guidelines["content"], "<p>Be kind</p>")
+		self.assertTrue(guidelines["updated_at"])
+
+	def test_edit_date_moves_only_when_the_text_changes(self):
+		self.configure(community_guidelines="<p>Be kind</p>")
+		frappe.db.set_single_value("GP Settings", "guidelines_updated_at", "2026-01-01 00:00:00")
+		frappe.clear_cache(doctype="GP Settings")
+		self.configure(community_guidelines="<p>Be kind</p>")
+		self.assertEqual(get_guidelines()["updated_at"], "2026-01-01 00:00:00")
+		self.configure(community_guidelines="<p>Be kind, always</p>")
+		self.assertNotEqual(get_guidelines()["updated_at"], "2026-01-01 00:00:00")
+
+	def test_empty_editor_clears_the_guidelines(self):
+		self.configure(community_guidelines="<p>Be kind</p>")
+		self.configure(community_guidelines="<p><br></p>")
+		self.assertEqual(get_guidelines(), {"content": "", "updated_at": ""})
+
+	def test_sign_up_form_links_the_guidelines_once_written(self):
+		self.assertEqual(frappe.get_hooks("signup_form_template")[-1], SIGNUP_TEMPLATE)
+		self.assertNotIn("/g/guidelines", frappe.get_template(SIGNUP_TEMPLATE).render())
+		self.configure(community_guidelines="<p>Be kind</p>")
+		self.assertIn("/g/guidelines", frappe.get_template(SIGNUP_TEMPLATE).render())
+
+	def test_scripts_are_stripped(self):
+		self.configure(community_guidelines="<p>Be kind</p><script>alert(1)</script>")
+		self.assertNotIn("<script", get_guidelines()["content"])
 
 
 class TestSignupAndJoining(SiteSettingsTestCase):

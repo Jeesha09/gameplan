@@ -65,6 +65,8 @@ email_css = ["/assets/gameplan/css/email_digest.css"]
 # "Role": "home_page"
 # }
 
+signup_form_template = "gameplan/templates/signup.html"
+
 website_route_rules = [
 	{"from_route": "/g/<path:app_path>", "to_route": "g"},
 ]

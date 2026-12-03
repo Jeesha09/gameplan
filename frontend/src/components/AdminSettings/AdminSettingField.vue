@@ -81,10 +81,18 @@
   <SettingsRow
     v-else
     :title="setting.label"
-    :description="setting.description"
+    :description="rowDescription"
     :class="{ 'unsaved-row': unsaved }"
   >
     <Switch v-if="setting.type === 'switch'" v-model="model" :aria-label="setting.label" />
+    <template v-else-if="setting.type === 'guidelines'">
+      <Button @click="guidelinesOpen = true">{{ model ? 'Edit' : 'Write' }}</Button>
+      <GuidelinesDialog
+        v-model:open="guidelinesOpen"
+        :content="model || ''"
+        @saved="guidelinesSaved"
+      />
+    </template>
     <div v-else-if="setting.type === 'number' && setting.max" class="flex items-center gap-2">
       <TextInput
         :model-value="shown(model)"
@@ -189,7 +197,10 @@ import {
   Textarea,
   toast,
 } from 'frappe-ui'
+import { timeAgo } from '@/utils'
 import EmojiPicker from '@/components/EmojiPicker.vue'
+import GuidelinesDialog from './GuidelinesDialog.vue'
+import { draft, loadSaved } from './draft'
 import ImagePreview from '@/components/ImagePreview.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { communities } from '@/data/communities'
@@ -211,6 +222,21 @@ function stored(value: unknown) {
 
 const stacked = computed(() => ['textarea', 'list', 'emojis'].includes(props.setting.type))
 const previewOpen = ref(false)
+const guidelinesOpen = ref(false)
+
+const rowDescription = computed(() => {
+  if (props.setting.type !== 'guidelines') return props.setting.description
+  const status =
+    model.value && draft.guidelines_updated_at
+      ? `Last edited ${timeAgo(draft.guidelines_updated_at)}`
+      : 'Not written yet'
+  return `${props.setting.description}. ${status}`
+})
+
+function guidelinesSaved(settings: Record<string, any>) {
+  loadSaved('community_guidelines', settings.community_guidelines)
+  loadSaved('guidelines_updated_at', settings.guidelines_updated_at)
+}
 
 function setImage(url: string) {
   model.value = url
