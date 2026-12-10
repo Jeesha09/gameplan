@@ -52,14 +52,14 @@
               </Tooltip>
             </div>
 
-            <div v-if="file.kind === 'image'" :class="[group, 'hidden sm:flex']">
+            <div v-if="zoomable" :class="[group, 'hidden sm:flex']">
               <Tooltip text="Zoom out">
                 <button :class="[control, 'rounded-l-4']" aria-label="Zoom out" @click="zoomBy(-1)">
                   <span class="lucide-minus size-4" />
                 </button>
               </Tooltip>
               <Tooltip text="Reset zoom">
-                <button :class="[control, 'text-sm text-gray-400']" @click="zoom = 100">
+                <button :class="[control, 'text-sm text-gray-400']" @click="setZoom(100)">
                   {{ zoom }}%
                 </button>
               </Tooltip>
@@ -113,16 +113,30 @@
 
         <div
           ref="stage"
-          class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-3 sm:px-16"
+          class="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
+          :class="file.kind !== 'pdf' && 'px-3 sm:px-16'"
           @click.self="emit('close')"
         >
           <img
             v-if="file.kind === 'image'"
+            ref="image"
             :key="file.url"
             :src="file.url"
             :alt="file.name"
-            class="max-h-full max-w-full rounded-5 object-contain transition-transform duration-150"
-            :style="{ transform: `scale(${zoom / 100})` }"
+            draggable="false"
+            class="max-h-full max-w-full select-none rounded-5 object-contain"
+            :class="[
+              dragging ? 'cursor-grabbing' : 'transition-transform duration-150',
+              zoom > 100 ? 'touch-none' : '',
+              zoom > 100 && !dragging ? 'cursor-grab' : '',
+              zoom <= 100 ? 'cursor-zoom-in' : '',
+            ]"
+            :style="{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom / 100})` }"
+            @dblclick="toggleZoom"
+            @pointerdown="startDrag"
+            @pointermove="drag"
+            @pointerup="endDrag"
+            @pointercancel="endDrag"
           />
           <video
             v-else-if="file.kind === 'video'"
@@ -132,12 +146,13 @@
             autoplay
             class="max-h-full max-w-full rounded-5"
           />
-          <iframe
-            v-else-if="file.kind === 'pdf'"
+          <PdfPages
+            v-else-if="file.kind === 'pdf' && !pdfFailed"
             :key="file.url"
-            :src="file.url"
-            :title="file.name"
-            class="h-full w-full max-w-5xl rounded-5 bg-white"
+            :url="file.url"
+            :zoom="zoom"
+            @error="pdfFailed = true"
+            @close="emit('close')"
           />
           <div
             v-else
@@ -177,10 +192,12 @@ import { Tooltip, dayjsLocal, toast } from 'frappe-ui'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useSessionUser, useUser } from '@/data/users'
 import { downloadFile, fileIcon, formatBytes, type ViewerFile } from './messageFiles'
+import PdfPages from './PdfPages.vue'
 
 const ZOOM_STEP = 25
 const MIN_ZOOM = 25
 const MAX_ZOOM = 300
+const DOUBLE_CLICK_ZOOM = 200
 
 const props = defineProps<{
   files: ViewerFile[]
@@ -198,21 +215,89 @@ const viewer = useTemplateRef<HTMLElement>('viewer')
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen(viewer)
 const index = ref(Math.max(0, props.start))
 const zoom = ref(100)
+const pan = ref({ x: 0, y: 0 })
+const dragging = ref(false)
+const image = useTemplateRef<HTMLImageElement>('image')
 const file = computed(() => props.files[index.value])
 const author = computed(() =>
   file.value.owner === sessionUser.name ? 'You' : useUser(file.value.owner).full_name,
 )
 const sentAt = computed(() => dayjsLocal(file.value.creation).format('D MMM YYYY, h:mm A'))
 const canShare = typeof navigator !== 'undefined' && 'share' in navigator && 'canShare' in navigator
+const pdfFailed = ref(false)
+const zoomable = computed(
+  () => file.value.kind === 'image' || (file.value.kind === 'pdf' && !pdfFailed.value),
+)
 
-watch(index, () => (zoom.value = 100))
+watch(index, () => {
+  zoom.value = 100
+  pan.value = { x: 0, y: 0 }
+  pdfFailed.value = false
+})
 
 function go(step: number) {
   index.value = Math.min(Math.max(index.value + step, 0), props.files.length - 1)
 }
 
-function setZoom(value: number) {
+type Point = { clientX: number; clientY: number }
+
+function clampPan(x: number, y: number) {
+  const el = image.value
+  const area = stage.value
+  if (!el || !area) return { x: 0, y: 0 }
+  const scale = zoom.value / 100
+  const maxX = Math.max(0, (el.offsetWidth * scale - area.clientWidth) / 2)
+  const maxY = Math.max(0, (el.offsetHeight * scale - area.clientHeight) / 2)
+  return {
+    x: Math.min(Math.max(x, -maxX), maxX),
+    y: Math.min(Math.max(y, -maxY), maxY),
+  }
+}
+
+function setZoom(value: number, anchor?: Point) {
+  const previous = zoom.value
   zoom.value = Math.round(Math.min(Math.max(value, MIN_ZOOM), MAX_ZOOM))
+  const ratio = zoom.value / previous
+  let px = 0
+  let py = 0
+  const rect = stage.value?.getBoundingClientRect()
+  if (anchor && rect) {
+    px = anchor.clientX - (rect.left + rect.width / 2)
+    py = anchor.clientY - (rect.top + rect.height / 2)
+  }
+  pan.value = clampPan(px - (px - pan.value.x) * ratio, py - (py - pan.value.y) * ratio)
+}
+
+function toggleZoom(event: MouseEvent) {
+  if (zoom.value > 100) setZoom(100)
+  else setZoom(DOUBLE_CLICK_ZOOM, event)
+}
+
+const pointers = new Set<number>()
+let dragFrom = { x: 0, y: 0, panX: 0, panY: 0 }
+
+function startDrag(event: PointerEvent) {
+  pointers.add(event.pointerId)
+  if (zoom.value <= 100 || pointers.size > 1) {
+    dragging.value = false
+    return
+  }
+  image.value?.setPointerCapture(event.pointerId)
+  dragFrom = { x: event.clientX, y: event.clientY, panX: pan.value.x, panY: pan.value.y }
+  dragging.value = true
+}
+
+function drag(event: PointerEvent) {
+  if (!dragging.value) return
+  pan.value = clampPan(
+    dragFrom.panX + event.clientX - dragFrom.x,
+    dragFrom.panY + event.clientY - dragFrom.y,
+  )
+}
+
+function endDrag(event: PointerEvent) {
+  pointers.delete(event.pointerId)
+  dragging.value = false
 }
 
 function zoomBy(direction: number) {
@@ -234,13 +319,13 @@ useEventListener(
   stage,
   'wheel',
   (event: WheelEvent) => {
-    if (file.value.kind !== 'image') return
+    if (!zoomable.value || (file.value.kind === 'pdf' && !event.ctrlKey)) return
     event.preventDefault()
     const change = -event.deltaY * (event.ctrlKey ? 0.5 : 0.2)
     let next = zoom.value + change
     const crossesFit = (zoom.value - 100) * (next - 100) < 0
     if (crossesFit && Math.abs(next - 100) < Math.abs(change) * 1.5) next = 100
-    setZoom(next)
+    setZoom(next, file.value.kind === 'image' ? event : undefined)
   },
   { passive: false },
 )
@@ -262,7 +347,11 @@ useEventListener(
   (event: TouchEvent) => {
     if (event.touches.length !== 2 || !pinchStart) return
     event.preventDefault()
-    setZoom((pinchZoom * distance(event.touches)) / pinchStart)
+    const [a, b] = [event.touches[0], event.touches[1]]
+    setZoom((pinchZoom * distance(event.touches)) / pinchStart, {
+      clientX: (a.clientX + b.clientX) / 2,
+      clientY: (a.clientY + b.clientY) / 2,
+    })
   },
   { passive: false },
 )
