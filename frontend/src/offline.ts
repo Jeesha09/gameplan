@@ -2,6 +2,7 @@ import { clear as clearIdbKeyval } from 'idb-keyval'
 import { toast } from 'frappe-ui'
 import { useLocalStorage } from '@vueuse/core'
 import { clearDraftStore } from '@/data/draftStore'
+import { clearPollReceipts } from '@/data/pollReceipts'
 import { onReconnect } from '@/data/online'
 import { sessionUserFromCookie } from '@/utils/sessionCookie'
 import { withLock } from '@/utils/locks'
@@ -132,14 +133,18 @@ export async function guardAgainstUserSwitch(user: string | null): Promise<UserS
   const switched = Boolean(lastSeenUser && user && lastSeenUser !== user)
   if (switched) {
     // A different user, so drafts go too.
-    const [cachesCleared, draftsCleared] = await Promise.all([
+    const [cachesCleared, draftsCleared, receiptsCleared] = await Promise.all([
       clearOfflineCaches(),
       clearDraftStore().then(
         () => true,
         () => false,
       ),
+      clearPollReceipts().then(
+        () => true,
+        () => typeof indexedDB === 'undefined',
+      ),
     ])
-    if (!cachesCleared || !draftsCleared) return { switched, cleared: false }
+    if (!cachesCleared || !draftsCleared || !receiptsCleared) return { switched, cleared: false }
     // Refills the app shell, so a reload that goes offline before the next navigation still
     // opens the app. Not after logout, where an empty cache is the point.
     navigator.serviceWorker?.controller?.postMessage({ type: 'WARM_SHELL_CACHE' })

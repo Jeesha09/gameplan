@@ -12,6 +12,7 @@
   "multiple_answers",
   "anonymous",
   "votes",
+  "ballots",
   "total_votes",
   "stopped_at",
   "discussion",
@@ -58,6 +59,13 @@
    "options": "GP Poll Vote"
   },
   {
+   "description": "Anonymous votes: the option and a hash of the voter's receipt, with no user.",
+   "fieldname": "ballots",
+   "fieldtype": "Table",
+   "label": "Ballots",
+   "options": "GP Poll Ballot"
+  },
+  {
    "fieldname": "total_votes",
    "fieldtype": "Int",
    "label": "Total Votes"
@@ -85,7 +93,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-20 16:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Gameplan",
  "name": "GP Poll",

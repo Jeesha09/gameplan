@@ -69,9 +69,6 @@
     </div>
     <div class="flex items-center gap-2">
       <div class="flex-1 text-base-semibold text-ink-gray-8">{{ _poll.title }}</div>
-      <div v-if="embedded" class="flex items-center space-x-2">
-        <ReusePollActions />
-      </div>
     </div>
     <div class="mt-1 text-sm text-ink-gray-5">
       <span v-if="_poll.multiple_answers"> Multiple answers &middot; </span>
@@ -95,7 +92,7 @@
         v-for="option in _poll.options"
         :key="option.idx"
         class="relative overflow-hidden rounded-4"
-        :class="embedded ? 'bg-surface-gray-1' : '-mx-2'"
+        :class="embedded ? 'border border-outline-gray-2' : '-mx-2'"
         :data-poll-option="option.title"
       >
         <div
@@ -169,6 +166,13 @@
     >
       Show results
     </Button>
+    <div
+      v-if="embedded && !commentMenu && (canRetract || canStopPoll)"
+      class="-mt-2 flex items-center gap-1"
+    >
+      <Button v-if="canRetract" variant="outline" @click="confirmRetract">Retract vote</Button>
+      <Button v-if="canStopPoll" variant="outline" @click="stopPoll">End poll</Button>
+    </div>
     <div v-if="!embedded" class="mt-3 flex flex-wrap items-center justify-between gap-2">
       <Reactions doctype="GP Poll" :name="poll.name" :read-only-mode="readOnlyMode" />
       <Button
@@ -210,7 +214,7 @@
   </div>
 </template>
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { createReusableTemplate } from '@vueuse/core'
 import {
   BottomSheet,
@@ -240,6 +244,13 @@ import type { GPPoll, GPPollOption } from '@/types/doctypes'
 import type { Space } from '@/data/spaces'
 import { onDocEvent, subscribeToDoc, type DocRoomEvents } from '@/socket'
 import { isAnonymousVisitor, loginUrl } from '@/utils/publicAccess'
+import { commentPollMenuKey } from './PollBlock/poll-draft'
+import {
+  deletePollReceipt,
+  getPollReceipt,
+  savePollReceipt,
+  type PollReceipt,
+} from '@/data/pollReceipts'
 
 interface Props {
   poll: GPPoll
@@ -252,8 +263,8 @@ interface Props {
 }
 
 interface PollMethods {
-  submitVote(params: { option: string }): void
-  retractVote(params: { option?: string }): void
+  submitVote(params: { option: string; receipt?: string }): { receipt: string } | null
+  retractVote(params: { option?: string; receipt?: string }): void
   stopPoll(): void
 }
 
@@ -265,14 +276,12 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const [DefinePollActions, ReusePollActions] = createReusableTemplate()
+const commentMenu = props.embedded ? inject(commentPollMenuKey, null) : null
 const showDialog = ref(false)
 const isMobile = useIsMobile()
 const sessionUser = useSessionUser()
 const selectedAnswers = reactive<Record<string, boolean>>({})
-// An anonymous vote records the voter but not their choice, so the server can never tell
-// us which option to tick. Remember it for this mount so the poll doesn't look untouched
-// the instant after you vote; it is gone on the next load, which is the point of anonymity.
-const anonymousChoice = ref<string | null>(null)
+const anonymousReceipt = ref<PollReceipt | null>(null)
 let voteQueue: Promise<void> = Promise.resolve()
 let clickCount = 0
 
@@ -300,9 +309,9 @@ const voteError = computed(() => {
   if (retractVote.error) return errorText(retractVote.error, 'Could not retract your vote.')
   return undefined
 })
-// An anonymous poll records that you voted but not what you chose, so there is no answer
-// to replace or retract: that vote is final. Every other poll lets you change your mind.
-const voteIsFinal = computed(() => Boolean(_poll.value.anonymous) && participated.value)
+const voteIsFinal = computed(
+  () => Boolean(_poll.value.anonymous) && participated.value && !anonymousReceipt.value,
+)
 // Tallies stay hidden until the viewer has skin in the game, so early voters can't
 // be nudged by the running result. A stopped poll has nothing left to influence.
 const showResults = computed(
@@ -371,30 +380,20 @@ const pollResults = computed(() => {
       .map((vote) => useUser(vote.user)),
   }))
 })
+const canRetract = computed(
+  () =>
+    !props.readOnlyMode &&
+    (!_poll.value.anonymous || Boolean(anonymousReceipt.value)) &&
+    !_poll.value.multiple_answers &&
+    participated.value &&
+    (!_poll.value.stopped_at || dayjsLocal().isBefore(dayjsLocal(_poll.value.stopped_at))),
+)
 const dropdownOptions = computed(() => [
-  {
-    label: 'End poll',
-    icon: 'lucide-minus-circle',
-    condition: () => props.embedded && canStopPoll.value,
-    onClick: stopPoll,
-  },
   {
     label: 'Retract vote',
     icon: 'lucide-corner-up-left',
-    condition: () =>
-      !props.readOnlyMode &&
-      !_poll.value.anonymous &&
-      !_poll.value.multiple_answers &&
-      participated.value &&
-      (!_poll.value.stopped_at || dayjsLocal().isBefore(dayjsLocal(_poll.value.stopped_at))),
-    onClick: () => {
-      dialog.confirm({
-        title: 'Retract your vote?',
-        message: 'Your vote will be removed. You can vote again while the poll is open.',
-        confirmLabel: 'Retract vote',
-        onConfirm: () => retractVote(),
-      })
-    },
+    condition: () => !props.embedded && canRetract.value,
+    onClick: confirmRetract,
   },
   {
     label: 'Copy link',
@@ -428,8 +427,26 @@ let stopPollUpdates: (() => void) | null = null
 onMounted(() => {
   unsubscribeFromPoll = subscribeToDoc('GP Poll', String(props.poll.name))
   stopPollUpdates = onDocEvent('doc_update', handlePollUpdate)
+  loadAnonymousReceipt()
+  if (commentMenu) {
+    commentMenu.value = [
+      {
+        label: 'Retract vote',
+        icon: 'lucide-corner-up-left',
+        condition: () => canRetract.value,
+        onClick: confirmRetract,
+      },
+      {
+        label: 'End poll',
+        icon: 'lucide-minus-circle',
+        condition: () => canStopPoll.value,
+        onClick: stopPoll,
+      },
+    ]
+  }
 })
 onUnmounted(() => {
+  if (commentMenu) commentMenu.value = []
   stopPollUpdates?.()
   unsubscribeFromPoll?.()
 })
@@ -451,7 +468,7 @@ function selectOption(title: string) {
  * Both controls vote through here. What differs is what a pick means: on a
  * multiple-answer poll each option stands alone and can be cleared, on a single-answer
  * poll picking a new option replaces the previous answer, and an anonymous vote is
- * confirmed once and never changed.
+ * confirmed the first time it is cast.
  */
 async function toggleOption(option: GPPollOption, checked: boolean) {
   // Drive the tick from our own state rather than the checkbox's: a cancelled dialog or a
@@ -471,7 +488,7 @@ async function toggleOption(option: GPPollOption, checked: boolean) {
       return
     }
 
-    if (_poll.value.anonymous) {
+    if (_poll.value.anonymous && !anonymousReceipt.value) {
       await confirmAnonymousVote(option)
       return
     }
@@ -503,10 +520,9 @@ function confirmAnonymousVote(option: GPPollOption) {
   return new Promise<void>((resolve) => {
     dialog.confirm({
       title: `Vote for "${option.title}"?`,
-      message: "This poll is anonymous, so your vote can't be changed or retracted.",
+      message: 'Your vote is anonymous. You can change or retract it only on this device.',
       confirmLabel: 'Vote',
       onConfirm: async () => {
-        anonymousChoice.value = option.title
         await castVote(option.title)
         resolve()
       },
@@ -516,13 +532,41 @@ function confirmAnonymousVote(option: GPPollOption) {
 }
 
 async function castVote(option: string) {
-  await pollResource.submitVote.submit({ option })
+  const result = await pollResource.submitVote.submit({
+    option,
+    receipt: anonymousReceipt.value?.receipt,
+  })
+  if (_poll.value.anonymous && result?.receipt) {
+    const record = { user: sessionUser.name, option, receipt: result.receipt }
+    anonymousReceipt.value = record
+    await savePollReceipt(String(props.poll.name), record)
+  }
   await reloadPoll()
 }
 
 async function retractVote(option?: string) {
-  await pollResource.retractVote.submit({ option })
+  const receipt = _poll.value.anonymous ? anonymousReceipt.value?.receipt : undefined
+  await pollResource.retractVote.submit({ option, receipt })
+  if (receipt) {
+    anonymousReceipt.value = null
+    await deletePollReceipt(String(props.poll.name))
+  }
   await reloadPoll()
+}
+
+async function loadAnonymousReceipt() {
+  if (!_poll.value.anonymous || isAnonymousVisitor()) return
+  anonymousReceipt.value = await getPollReceipt(String(props.poll.name), sessionUser.name)
+  syncSelectedAnswers()
+}
+
+function confirmRetract() {
+  dialog.confirm({
+    title: 'Retract your vote?',
+    message: 'Your vote will be removed. You can vote again while the poll is open.',
+    confirmLabel: 'Retract vote',
+    onConfirm: () => retractVote(),
+  })
 }
 
 function stopPoll() {
@@ -553,7 +597,7 @@ function syncSelectedAnswers() {
 }
 
 function isVotedByUser(option: string) {
-  if (_poll.value.anonymous) return anonymousChoice.value === option
+  if (_poll.value.anonymous) return participated.value && anonymousReceipt.value?.option === option
   return _poll.value.votes.some((vote) => vote.option === option && vote.user === sessionUser.name)
 }
 

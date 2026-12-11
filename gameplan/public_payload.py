@@ -103,7 +103,7 @@ TABLE_FIELDS = {
 	"GP Project": {"members": "GP Member"},
 	"GP Discussion": {"tags": "GP Tag Link"},
 	"GP Comment": {"tags": "GP Tag Link"},
-	"GP Poll": {"options": "GP Poll Option", "votes": "GP Poll Vote"},
+	"GP Poll": {"options": "GP Poll Option", "votes": "GP Poll Vote", "ballots": "GP Poll Ballot"},
 }
 
 # Per child doctype: what each row keeps. A child doctype that is not here comes back as an

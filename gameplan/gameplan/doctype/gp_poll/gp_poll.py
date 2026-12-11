@@ -1,6 +1,9 @@
 # Copyright (c) 2023, Frappe Technologies Pvt Ltd and contributors
 # For license information, please see license.txt
 
+import hashlib
+import secrets
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -65,7 +68,9 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 	on_delete_set_null = ["GP Discussion", "GP Notification"]
 
 	def as_dict(self, *args, **kwargs):
-		return for_viewer(self.doctype, super().as_dict(*args, **kwargs))
+		data = super().as_dict(*args, **kwargs)
+		data.pop("ballots", None)
+		return for_viewer(self.doctype, data)
 
 	def validate_share(self, share):
 		if not any(share.get(right) for right in ("read", "write", "share", "submit")):
@@ -89,6 +94,7 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 			frappe.throw(_("Anonymous polls cannot allow multiple answers"))
 		self.options = [d for d in self.options if d.title]
 		self.set("votes", [])
+		self.set("ballots", [])
 		for option in self.options:
 			option.title = option.title.strip()
 			option.votes = 0
@@ -168,7 +174,11 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 		if before is None:
 			return
 		stored_counts = {d.name: (cint(d.votes), flt(d.percentage)) for d in before.options}
-		votes_changed = [(d.user, d.option) for d in self.votes] != [(d.user, d.option) for d in before.votes]
+		votes_changed = [(d.user, d.option) for d in self.votes] != [
+			(d.user, d.option) for d in before.votes
+		] or [(d.option, d.receipt_hash) for d in self.ballots] != [
+			(d.option, d.receipt_hash) for d in before.ballots
+		]
 		counts_changed = any(
 			(cint(d.votes), flt(d.percentage)) != stored_counts.get(d.name, (0, 0)) for d in self.options
 		)
@@ -204,49 +214,77 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
-	def submit_vote(self, option: str):
-		"""Vote for the option titled `option`. Replaces the earlier vote on single-answer polls."""
+	def submit_vote(self, option: str, receipt: str | None = None):
+		"""Vote for the option titled `option`. Replaces the earlier vote on single-answer polls.
+		On an anonymous poll, returns the receipt that retracts or changes the vote."""
 		self.check_can_participate()
 		check_if_space_is_archived(self, action="vote in", content_type="polls")
 		self.check_if_stopped()
 		selected = self.get_option(option)
+		if self.anonymous:
+			return self.submit_anonymous_vote(selected, receipt)
 		# Read before the vote rows change: a second answer, or a changed one, is not
 		# another person voting.
 		first_vote = not self.has_voted()
 
-		if self.anonymous:
-			# An anonymous vote records the voter without their choice, so there is no row
-			# to tie a second answer to (or to retract later): one vote per voter, always.
-			if self.has_voted():
-				return
-			self.append("votes", {"user": frappe.session.user})
-			selected.votes = (selected.votes or 0) + 1
-		else:
-			if self.has_voted(option=selected.title):
-				# Already this voter's answer for this option. On a multiple-answer poll
-				# the way to undo an answer is retract_vote, not a second submit.
-				return
-			if not self.multiple_answers:
-				# One answer per voter, but a voter may change their mind: the new answer
-				# replaces the previous one rather than being ignored.
-				self.votes = [d for d in self.votes if d.user != frappe.session.user]
-			self.append("votes", {"user": frappe.session.user, "option": selected.title})
+		if self.has_voted(option=selected.title):
+			# Already this voter's answer for this option. On a multiple-answer poll
+			# the way to undo an answer is retract_vote, not a second submit.
+			return
+		if not self.multiple_answers:
+			# One answer per voter, but a voter may change their mind: the new answer
+			# replaces the previous one rather than being ignored.
+			self.votes = [d for d in self.votes if d.user != frappe.session.user]
+		self.append("votes", {"user": frappe.session.user, "option": selected.title})
 
 		self.update_tallies()
 		self.save_after_voting()
 		if first_vote:
 			notify_poll_vote(self, frappe.session.user)
 
+	def submit_anonymous_vote(self, selected, receipt):
+		if self.has_voted():
+			ballot = self.find_ballot(receipt)
+			if not ballot:
+				return
+			if ballot.option != selected.title:
+				self.move_ballot_count(ballot.option, -1)
+				ballot.option = selected.title
+				selected.votes = (selected.votes or 0) + 1
+				self.update_tallies()
+				self.save_after_voting()
+			return {"receipt": receipt}
+
+		receipt = secrets.token_urlsafe(32)
+		self.append("votes", {"user": frappe.session.user})
+		self.append("ballots", {"option": selected.title, "receipt_hash": hash_receipt(receipt)})
+		selected.votes = (selected.votes or 0) + 1
+		self.update_tallies()
+		self.save_after_voting()
+		notify_poll_vote(self, frappe.session.user)
+		return {"receipt": receipt}
+
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
-	def retract_vote(self, option: str | None = None):
-		"""Remove the current user's vote for `option`, or all their votes if omitted."""
+	def retract_vote(self, option: str | None = None, receipt: str | None = None):
+		"""Remove the current user's vote for `option`, or all their votes if omitted.
+		An anonymous vote needs the receipt `submit_vote` returned."""
 		self.check_can_participate()
 		check_if_space_is_archived(self, action="retract votes from", content_type="polls")
 		self.check_if_stopped()
-		if self.anonymous:
-			frappe.throw(_("Cannot retract vote for anonymous poll"))
 		user = frappe.session.user
+		if self.anonymous:
+			if not self.has_voted():
+				return
+			ballot = self.find_ballot(receipt)
+			if not ballot:
+				frappe.throw(_("An anonymous vote can only be retracted on the device it was cast from"))
+			self.move_ballot_count(ballot.option, -1)
+			self.ballots = [d for d in self.ballots if d is not ballot]
+			self.votes = [d for d in self.votes if d.user != user]
+			self.update_tallies()
+			self.save_after_voting()
+			return
 		self.votes = [
 			d for d in self.votes if not (d.user == user and (option is None or d.option == option))
 		]
@@ -276,7 +314,24 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 		from storage before the vote method runs, so this save carries only the
 		server-computed vote rows and tallies.
 		"""
+		if self.anonymous:
+			self.reorder_ballots()
 		self.save(ignore_permissions=True)
+
+	def find_ballot(self, receipt):
+		if not receipt:
+			return None
+		receipt_hash = hash_receipt(receipt)
+		return next((d for d in self.ballots if secrets.compare_digest(d.receipt_hash, receipt_hash)), None)
+
+	def move_ballot_count(self, title, change):
+		option = next((d for d in self.options if d.title == title), None)
+		if option:
+			option.votes = max((option.votes or 0) + change, 0)
+
+	def reorder_ballots(self):
+		ballots = sorted(self.ballots, key=lambda d: d.receipt_hash)
+		self.set("ballots", [{"option": d.option, "receipt_hash": d.receipt_hash} for d in ballots])
 
 	def check_can_participate(self):
 		from gameplan.community_bans import require_participation
@@ -326,6 +381,10 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 	def check_if_stopped(self):
 		if poll_has_stopped(self.stopped_at):
 			frappe.throw(_("Poll has ended"))
+
+
+def hash_receipt(receipt: str) -> str:
+	return hashlib.sha256(receipt.encode()).hexdigest()
 
 
 def get_permission_query_conditions(user):

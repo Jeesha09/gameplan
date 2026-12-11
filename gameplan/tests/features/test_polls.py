@@ -220,15 +220,99 @@ class TestAnonymousPoll(PollTestCase):
 		self.assertEqual(self.option(poll, "Yes").votes, 1)
 		self.assertEqual(self.option(poll, "No").votes, 0)
 
-	def test_anonymous_vote_cannot_be_retracted(self):
-		poll = self.poll(anonymous=1)
-		self.vote(poll, self.member, "Yes")
-
-		with self.as_user(self.member), self.assertRaises(frappe.ValidationError):
-			poll.retract_vote()
-
+	def anonymous_vote(self, poll, user, option, receipt=None):
+		with self.as_user(user):
+			result = poll.submit_vote(option, receipt=receipt)
 		poll.reload()
+		return result["receipt"] if result else None
+
+	def test_anonymous_vote_returns_a_receipt_and_stores_only_its_hash(self):
+		poll = self.poll(anonymous=1)
+
+		receipt = self.anonymous_vote(poll, self.second_member, "Yes")
+
+		self.assertTrue(receipt)
+		self.assertEqual([b.option for b in poll.ballots], ["Yes"])
+		self.assertNotEqual(poll.ballots[0].receipt_hash, receipt)
+		self.assertNotIn(receipt, json.dumps(poll.as_dict(), default=str))
+		self.assertEqual([(v.user, v.option) for v in poll.votes], [(self.second_member.name, None)])
+
+	def test_anonymous_vote_cannot_be_retracted_without_its_receipt(self):
+		poll = self.poll(anonymous=1)
+		self.anonymous_vote(poll, self.member, "Yes")
+
+		for receipt in (None, "not-the-receipt"):
+			with self.subTest(receipt=receipt):
+				with self.as_user(self.member), self.assertRaises(frappe.ValidationError):
+					poll.retract_vote(receipt=receipt)
+				poll.reload()
+				self.assertEqual(poll.total_votes, 1)
+				self.assertEqual(self.option(poll, "Yes").votes, 1)
+
+	def test_retracting_with_the_receipt_removes_the_vote_and_the_ballot(self):
+		poll = self.poll(anonymous=1)
+		receipt = self.anonymous_vote(poll, self.member, "Yes")
+		self.anonymous_vote(poll, self.second_member, "No")
+
+		with self.as_user(self.member):
+			poll.retract_vote(receipt=receipt)
+		poll.reload()
+
 		self.assertEqual(poll.total_votes, 1)
+		self.assertEqual([v.user for v in poll.votes], [self.second_member.name])
+		self.assertEqual([b.option for b in poll.ballots], ["No"])
+		self.assertEqual(self.option(poll, "Yes").votes, 0)
+		self.assertEqual(self.option(poll, "No").percentage, 100)
+
+	def test_a_retracted_voter_can_vote_again(self):
+		poll = self.poll(anonymous=1)
+		receipt = self.anonymous_vote(poll, self.member, "Yes")
+		with self.as_user(self.member):
+			poll.retract_vote(receipt=receipt)
+
+		self.anonymous_vote(poll, self.member, "No")
+
+		self.assertEqual(poll.total_votes, 1)
+		self.assertEqual(self.option(poll, "No").votes, 1)
+
+	def test_the_receipt_changes_an_anonymous_vote(self):
+		poll = self.poll(anonymous=1)
+		receipt = self.anonymous_vote(poll, self.member, "Yes")
+
+		self.assertEqual(self.anonymous_vote(poll, self.member, "No", receipt=receipt), receipt)
+
+		self.assertEqual(poll.total_votes, 1)
+		self.assertEqual([b.option for b in poll.ballots], ["No"])
+		self.assertEqual(self.option(poll, "Yes").votes, 0)
+		self.assertEqual(self.option(poll, "No").votes, 1)
+		self.assertEqual(self.option(poll, "No").percentage, 100)
+
+	def test_ballots_are_stored_out_of_voting_order(self):
+		poll = self.poll(anonymous=1)
+		self.anonymous_vote(poll, self.member, "Yes")
+		self.anonymous_vote(poll, self.second_member, "No")
+
+		hashes = [b.receipt_hash for b in poll.ballots]
+		self.assertEqual(hashes, sorted(hashes))
+
+	def test_members_never_receive_ballots(self):
+		poll = self.poll(anonymous=1)
+		self.anonymous_vote(poll, self.member, "Yes")
+
+		with self.as_user(self.second_member):
+			self.assertNotIn("ballots", frappe.get_doc("GP Poll", poll.name).as_dict())
+
+	def test_a_vote_from_before_receipts_still_counts(self):
+		poll = self.poll(anonymous=1)
+		self.anonymous_vote(poll, self.member, "Yes")
+		frappe.db.delete("GP Poll Ballot", {"parent": poll.name})
+		poll.reload()
+
+		self.anonymous_vote(poll, self.second_member, "No")
+
+		self.assertEqual(poll.total_votes, 2)
+		self.assertEqual(self.option(poll, "Yes").votes, 1)
+		self.assertEqual(self.option(poll, "No").votes, 1)
 
 
 class TestMultipleAnswerPoll(PollTestCase):

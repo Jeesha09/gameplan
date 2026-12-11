@@ -157,7 +157,7 @@
 <script setup lang="ts">
 import ReportDialog from './ReportDialog.vue'
 import { canReport } from '@/data/reporting'
-import { ref, computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
+import { ref, computed, defineAsyncComponent, provide, useTemplateRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useIntersectionObserver } from '@vueuse/core'
 import { Button, Dropdown, Tooltip, shellScrollContainer, useDoctype, call, toast } from 'frappe-ui'
@@ -185,7 +185,11 @@ import { refuseOffline } from '@/data/offline/requests'
 import { useUser, useSessionUser } from '@/data/users'
 import type { Space } from '@/data/spaces'
 import { canDeleteContent, canModerateSpace, postActions } from '@/utils/permissions'
-import { postedPollInContent } from '@/components/PollBlock/poll-draft'
+import {
+  commentPollMenuKey,
+  postedPollInContent,
+  type PollMenuItem,
+} from '@/components/PollBlock/poll-draft'
 import { captureError } from '@/utils/errorReporting'
 import { isAnonymousVisitor } from '@/utils/publicAccess'
 import { confirmDelete } from '@/utils/confirmDelete'
@@ -426,7 +430,11 @@ const copyLink = (comment: CommentRow) => {
   copyToClipboard(url)
 }
 
+const pollMenuItems = ref<PollMenuItem[]>([])
+provide(commentPollMenuKey, pollMenuItems)
+
 const dropdownOptions = computed(() => [
+  ...pollMenuItems.value,
   {
     label: 'Report',
     icon: 'lucide-flag',

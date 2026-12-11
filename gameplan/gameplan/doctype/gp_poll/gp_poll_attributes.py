@@ -13,6 +13,7 @@ class GPPollAttributes:
 	comment: str
 	opening_post: bool
 	votes: list
+	ballots: list
 	total_votes: int
 	stopped_at: datetime.datetime
 	anonymous: bool
