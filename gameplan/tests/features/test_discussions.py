@@ -269,6 +269,23 @@ class TestPostBookkeeping(DiscussionLifecycleTestCase):
 		self.assert_is_its_own_last_post()
 
 
+class TestThreadMetaWrite(DiscussionLifecycleTestCase):
+	"""A post updates the thread's counters without saving the whole discussion again."""
+
+	def assert_discussion_untouched(self, post):
+		modified = self.stored().modified
+
+		post()
+
+		self.assertEqual(self.stored().modified, modified)
+
+	def test_a_reply_does_not_save_the_discussion(self):
+		self.assert_discussion_untouched(lambda: self.comment_as(self.second_member))
+
+	def test_a_poll_does_not_save_the_discussion(self):
+		self.assert_discussion_untouched(lambda: self.poll_as(self.second_member))
+
+
 class DiscussionFeedTestCase(GameplanTestCase):
 	"""World for `get_discussions`, the query behind every discussion feed.
 

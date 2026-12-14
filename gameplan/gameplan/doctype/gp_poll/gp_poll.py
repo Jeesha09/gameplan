@@ -180,17 +180,14 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 			# Discussion Visit row — the cascade sweeps those *before* it reaches the
 			# polls, so the new row survives and trips the parent's link check.
 			return
-		self.update_discussion_meta()
+		self.update_discussion_meta(update_modified=True)
 
-	def update_discussion_meta(self):
+	def update_discussion_meta(self, update_modified=False):
 		# Only a poll posted on its own is a post in the thread.
 		if not self.discussion or self.comment or self.opening_post:
 			return
 		discussion = frappe.get_doc("GP Discussion", self.discussion)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta(update_modified=update_modified)
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 

@@ -62,21 +62,18 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 			# — reorder that list and the row survives to trip the parent's link check,
 			# which is exactly how GP Poll broke. Do not rely on the ordering.
 			return
-		self.update_discussion_meta()
+		self.update_discussion_meta(update_modified=True)
 		self.update_task_meta()
 
 	def before_save(self):
 		self.set_edited_at()
 		self.update_tags()
 
-	def update_discussion_meta(self):
+	def update_discussion_meta(self, update_modified=False):
 		if self.reference_doctype != "GP Discussion":
 			return
 		discussion = frappe.get_doc("GP Discussion", self.reference_name)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta(update_modified=update_modified)
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 

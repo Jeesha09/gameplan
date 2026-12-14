@@ -189,6 +189,7 @@ class TestOfflineIndex(OfflineDownloadsTestCase):
 		comment = create_comment(self.recent, content="Hello", owner=self.member)
 		poll = create_poll("Lunch?", self.recent)
 		deleted = create_comment(self.recent, content="Temporary", owner=self.member)
+		deleted_poll = create_poll("Dinner?", self.recent)
 		unchanged = create_discussion("Quiet thread", self.joined, owner=self.member)
 
 		def changed_after(action):
@@ -197,9 +198,10 @@ class TestOfflineIndex(OfflineDownloadsTestCase):
 			self.settle_before(earlier)
 			# Including what the previous case added.
 			for doctype, parent in (("GP Comment", "reference_name"), ("GP Poll", "discussion")):
-				frappe.db.set_value(
-					doctype, {parent: self.recent.name}, "modified", earlier, update_modified=False
-				)
+				for post in frappe.get_all(doctype, {parent: self.recent.name}, ["name", "creation"]):
+					set_modified(doctype, post.name, earlier)
+					creation = add_to_date(post.creation, minutes=-10)
+					frappe.db.set_value(doctype, post.name, "creation", creation, update_modified=False)
 			self.assertEqual(self.changed(since), [], "nothing changed yet")
 			action()
 			changed = self.changed(since)
@@ -216,9 +218,12 @@ class TestOfflineIndex(OfflineDownloadsTestCase):
 					ignore_permissions=True
 				),
 				"a poll vote": lambda: frappe.get_doc("GP Poll", poll.name).submit_vote("Yes"),
-				# No row is left to compare, so the discussion's own save carries it.
+				# No row is left to compare, so the discussion's own `modified` carries it.
 				"a deleted comment": lambda: frappe.delete_doc(
 					"GP Comment", deleted.name, ignore_permissions=True
+				),
+				"a deleted poll": lambda: frappe.delete_doc(
+					"GP Poll", deleted_poll.name, ignore_permissions=True
 				),
 			}
 			for label, action in cases.items():
