@@ -493,6 +493,41 @@ class TestParticipants(DiscussionLifecycleTestCase):
 		self.assertEqual(self.stored().participants_count, 2)
 
 
+class TestThreadMetaWrite(DiscussionLifecycleTestCase):
+	"""A post updates the thread's counters without saving the whole discussion again."""
+
+	def versions(self):
+		return frappe.db.count(
+			"Version", {"ref_doctype": "GP Discussion", "docname": str(self.discussion.name)}
+		)
+
+	def assert_discussion_untouched(self, post):
+		modified, versions = self.stored().modified, self.versions()
+
+		post()
+
+		self.assertEqual(self.stored().modified, modified)
+		self.assertEqual(self.versions(), versions)
+
+	def assert_discussion_not_saved(self, change):
+		versions = self.versions()
+
+		change()
+
+		self.assertEqual(self.versions(), versions)
+
+	def test_a_reply_does_not_save_the_discussion(self):
+		self.assert_discussion_untouched(lambda: self.comment_as(self.second_member))
+
+	def test_a_poll_does_not_save_the_discussion(self):
+		self.assert_discussion_untouched(lambda: self.poll_as(self.second_member))
+
+	def test_deleting_a_reply_does_not_save_the_discussion(self):
+		comment = self.comment_as(self.second_member)
+
+		self.assert_discussion_not_saved(lambda: self.delete_as(comment, self.second_member))
+
+
 class DiscussionFeedTestCase(GameplanTestCase):
 	"""World for `get_discussions`, the query behind every discussion feed.
 

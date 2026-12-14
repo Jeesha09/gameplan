@@ -6,6 +6,7 @@ from typing import Literal
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.search.sqlite_search import update_doc_index
 from frappe.utils import cstr
 
 from gameplan.gameplan.doctype.gp_notification.gp_notification import GPNotification
@@ -458,6 +459,23 @@ class GPDiscussion(HasActivity, HasAttachments, HasMentions, HasReactions, HasTa
 			self.last_post = None
 			self.last_post_at = self.creation
 			self.last_post_by = self.owner
+
+	def refresh_thread_meta(self):
+		self.update_last_post()
+		self.update_post_count()
+		self.update_participants_count()
+		self.db_set(
+			{
+				"last_post": self.last_post,
+				"last_post_type": self.last_post_type,
+				"last_post_at": self.last_post_at,
+				"last_post_by": self.last_post_by,
+				"comments_count": self.comments_count,
+				"participants_count": self.participants_count,
+			},
+			update_modified=False,
+		)
+		update_doc_index(self)
 
 	def update_post_count(self):
 		comments_count = frappe.db.count(
