@@ -24,7 +24,6 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'frappe' }}
     timeout-minutes: 60
 
     # Stays contents: read. Badge publishing needs a write token, so it lives in
