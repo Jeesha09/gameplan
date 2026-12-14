@@ -281,6 +281,31 @@ class TestDiscussionVisitPrivacy(PerUserStateTestCase):
 			)
 		)
 
+	def test_a_repeat_visit_moves_the_existing_visit_forward(self):
+		old_last_visit = "2026-01-01 00:00:00"
+		visit = frappe.get_doc(
+			doctype="GP Discussion Visit",
+			user=self.second_member.name,
+			discussion=self.discussion.name,
+			last_visit=old_last_visit,
+		).insert(ignore_permissions=True)
+
+		with self.as_user(self.second_member):
+			frappe.get_doc("GP Discussion", self.discussion.name).track_visit()
+
+		self.assertEqual(
+			frappe.db.count(
+				"GP Discussion Visit",
+				{"user": self.second_member.name, "discussion": self.discussion.name},
+			),
+			1,
+		)
+		visit.reload()
+		self.assertGreater(
+			frappe.utils.get_datetime(visit.last_visit),
+			frappe.utils.get_datetime(old_last_visit),
+		)
+
 
 class TestPinnedProjectPrivacy(PerUserStateTestCase):
 	"""A pin is one person's own sidebar shortcut to a Space.
