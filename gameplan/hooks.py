@@ -104,6 +104,8 @@ after_install = "gameplan.install.after_install"
 # sync_agent_instructions keeps the MCP agent guide current. See gameplan/mcp.py.
 after_migrate = ["gameplan.roles.sync_roles", "gameplan.mcp.sync_agent_instructions"]
 
+email_as_user_id_in_tests = True
+
 # Uninstallation
 # ------------
 
