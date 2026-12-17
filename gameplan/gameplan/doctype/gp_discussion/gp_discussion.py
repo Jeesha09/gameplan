@@ -9,6 +9,7 @@ from frappe.model.document import Document
 from frappe.utils import cstr
 
 from gameplan.gameplan.doctype.gp_notification.gp_notification import GPNotification
+from gameplan.gameplan.doctype.gp_project.gp_project import GPProject
 from gameplan.gameplan.doctype.gp_unread_record.gp_unread_record import GPUnreadRecord
 from gameplan.mixins.activity import HasActivity
 from gameplan.mixins.archivable import check_if_space_is_archived
@@ -467,7 +468,7 @@ class GPDiscussion(HasActivity, HasAttachments, HasMentions, HasReactions, HasTa
 		self.comments_count = comments_count + polls_count
 
 	def update_discussions_count(self):
-		frappe.get_doc("GP Project", self.project).update_discussions_count()
+		GPProject.update_discussions_count(self.project)
 
 	def log_title_update(self):
 		if self.has_value_changed("title") and self.get_doc_before_save():
@@ -491,7 +492,7 @@ def move_discussion(discussion, project):
 	discussion.save()
 	# update the discussion counts
 	discussion.update_discussions_count()
-	frappe.get_doc("GP Project", old_project).update_discussions_count()
+	GPProject.update_discussions_count(old_project)
 	discussion.log_activity("Discussion Moved", data={"old_project": old_project, "new_project": project})
 	return discussion
 
