@@ -626,6 +626,42 @@ class TestSpaceReadState(GameplanTestCase):
 			frappe.utils.get_datetime(old_timestamp),
 		)
 
+	def _another_tab_inserts_the_visit_after_the_check(self):
+		get_value = frappe.db.get_value
+		visit_filters = {"user": self.member.name, "project": str(self.space.name)}
+
+		def get_value_then_insert(doctype, *args, **kwargs):
+			result = get_value(doctype, *args, **kwargs)
+			if doctype == "GP Project Visit" and not result:
+				frappe.get_doc(
+					doctype="GP Project Visit", last_visit=frappe.utils.now(), **visit_filters
+				).insert(ignore_permissions=True)
+			return result
+
+		return patch.object(frappe.db, "get_value", side_effect=get_value_then_insert)
+
+	def test_a_first_space_visit_from_two_tabs_at_once_does_not_fail(self):
+		with self.as_user(self.member):
+			space = frappe.get_doc("GP Project", self.space.name)
+			with self._another_tab_inserts_the_visit_after_the_check():
+				space.track_visit()
+
+		self.assertEqual(
+			frappe.db.count("GP Project Visit", {"user": self.member.name, "project": self.space.name}),
+			1,
+		)
+
+	def test_marking_a_space_read_while_another_tab_records_the_first_visit_does_not_fail(self):
+		with self.as_user(self.member):
+			space = frappe.get_doc("GP Project", self.space.name)
+			with self._another_tab_inserts_the_visit_after_the_check():
+				space.mark_all_as_read()
+
+		self.assertEqual(
+			frappe.db.count("GP Project Visit", {"user": self.member.name, "project": self.space.name}),
+			1,
+		)
+
 	def test_guest_with_space_access_can_record_a_visit(self):
 		"""A guest reaches a Space through a GP Guest Access grant, never a member row.
 
@@ -1069,26 +1105,12 @@ class TestSpaceUnreadCounts(GameplanTestCase):
 			},
 		)
 
-	def test_unread_counts_stay_correct_when_a_space_has_duplicate_visit_rows(self):
-		"""Two visit rows for one (user, space) must not count every discussion twice.
-
-		GP Project Visit indexes (user, project) without a uniqueness constraint and
-		`track_visit` is a get-then-insert with no lock, so duplicate rows are reachable.
-		The two read-tracking predicates are exclusive per JOINED ROW, not per discussion:
-		with one row carrying `mark_all_read_at` and one without, both fire for the same
-		discussion and the badge doubles.
-		"""
+	def test_a_space_cannot_hold_two_visit_rows_for_one_user(self):
 		space = self._space("Duplicate Visit Space")
-		self._discussion("Unread One", space, "2026-01-03 09:00:00")
-		self._discussion("Unread Two", space, "2026-01-04 09:00:00")
-		self._discussion("Unread Three", space, "2026-01-05 09:00:00")
 		self._visit_space(space, self.member, "2026-01-02 00:00:00", self.MARKED_READ_AT)
-		self._visit_space(space, self.member, "2026-01-02 00:00:00")
 
-		with self.as_user(self.member):
-			counts = get_unread_count()
-
-		self.assertEqual(self._normalized(counts), {str(space.name): 3})
+		with self.assertRaises(frappe.UniqueValidationError):
+			self._visit_space(space, self.member, "2026-01-02 00:00:00")
 
 	def test_a_discussion_posted_exactly_at_the_mark_read_timestamp_counts_as_read(self):
 		""" "Mark all read" means everything posted up to and including now.

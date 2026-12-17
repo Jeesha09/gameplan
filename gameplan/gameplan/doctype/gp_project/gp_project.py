@@ -205,7 +205,7 @@ class GPProject(ManageMembersMixin, Archivable, Document):
 			visit = frappe.get_doc(doctype="GP Project Visit")
 			visit.update(values)
 			visit.last_visit = frappe.utils.now()
-			visit.insert(ignore_permissions=True)
+			visit.insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 	@frappe.whitelist(methods=["POST"])
 	@with_stored_document
@@ -294,7 +294,7 @@ class GPProject(ManageMembersMixin, Archivable, Document):
 			project_visit_doc.project = project_name
 			project_visit_doc.last_visit = now
 			project_visit_doc.set("mark_all_read_at", now)
-			project_visit_doc.insert(ignore_permissions=True)
+			project_visit_doc.insert(ignore_permissions=True, ignore_if_duplicate=True)
 
 
 @frappe.whitelist()
