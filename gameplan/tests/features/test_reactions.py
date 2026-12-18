@@ -24,6 +24,7 @@ makes the row's link fields both its routing and its identity
 """
 
 import threading
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -31,6 +32,7 @@ from frappe.utils import get_fullname
 
 from gameplan.api import mark_all_notifications_as_read, unread_notifications
 from gameplan.mixins.reactions import HasReactions
+from gameplan.realtime import NOTIFICATION_COUNT_CHANGED
 from gameplan.tests.base import GameplanTestCase
 from gameplan.tests.fixtures import (
 	create_comment,
@@ -507,6 +509,32 @@ class TestReactionNotificationUnreadState(ReactionTestCase):
 		# is the only thing that can raise the badge.
 		self.assertEqual(len(self.reaction_notifications(self.member, self.discussion)), 1)
 		self.assertEqual(self.bell_count(self.member), 1)
+
+	def badge_events(self, publish_realtime):
+		return [
+			call
+			for call in publish_realtime.call_args_list
+			if call.args and call.args[0] == NOTIFICATION_COUNT_CHANGED
+		]
+
+	def test_re_lighting_a_cleared_bell_tells_the_owners_open_tabs(self):
+		self.react(self.discussion, self.second_member, [add(THUMBS_UP)])
+		self.clear_bell(self.member)
+
+		with patch("frappe.realtime.publish_realtime") as publish_realtime:
+			self.react(self.discussion, self.admin, [add(HEART)])
+
+		[event] = self.badge_events(publish_realtime)
+		self.assertEqual(event.kwargs.get("user"), self.member.name)
+		self.assertEqual(event.kwargs.get("message"), {"count": 1})
+
+	def test_a_reaction_on_a_bell_that_is_still_lit_announces_nothing(self):
+		self.react(self.discussion, self.second_member, [add(THUMBS_UP)])
+
+		with patch("frappe.realtime.publish_realtime") as publish_realtime:
+			self.react(self.discussion, self.admin, [add(HEART)])
+
+		self.assertEqual(self.badge_events(publish_realtime), [])
 
 
 class TestWhichReactionChangesNotify(ReactionTestCase):

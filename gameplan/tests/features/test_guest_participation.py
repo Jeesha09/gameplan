@@ -21,8 +21,11 @@ the modified document at save time by content_has_permission's write branch, whi
 refuses any change from a non-editor.
 """
 
+from unittest.mock import patch
+
 import frappe
 
+from gameplan import permissions
 from gameplan.tests.base import GameplanTestCase
 from gameplan.tests.fixtures import (
 	create_comment,
@@ -130,6 +133,15 @@ class TestGuestParticipation(GameplanTestCase):
 			comment.react(operations=REACTION_ADD)
 			comment.reload()
 		self.assertTrue(any(r.user == self.guest.name for r in comment.get_reactions()))
+
+	def test_guest_write_check_reads_the_stored_comment_once(self):
+		comment = frappe.get_doc("GP Comment", self.member_comment.name)
+
+		with patch("gameplan.permissions._stored_version", wraps=permissions._stored_version) as stored:
+			allowed = permissions.can_write_content(self.guest.name, comment)
+
+		self.assertTrue(allowed)
+		self.assertEqual(stored.call_count, 1)
 
 	def test_guest_holds_write_on_members_content_in_granted_space(self):
 		"""write == "may interact": a guest holds it on a member's post in a granted

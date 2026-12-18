@@ -660,6 +660,19 @@ class TestPollFieldProtection(PollTestCase):
 		poll.reload()
 		self.assertEqual([(v.user, v.option) for v in poll.votes], [(self.member.name, "Yes")])
 
+	def test_another_member_cannot_rebuild_the_votes_with_identical_copies(self):
+		poll = self.poll()
+		self.vote(poll, self.member, "Yes")
+		recorded = [v.name for v in poll.votes]
+
+		with self.as_user(self.second_member), self.assertRaises(frappe.PermissionError):
+			tampered = frappe.get_doc("GP Poll", poll.name)
+			tampered.set("votes", [v.as_dict(no_default_fields=True) for v in tampered.votes])
+			tampered.save()
+
+		poll.reload()
+		self.assertEqual([v.name for v in poll.votes], recorded)
+
 	def test_another_member_cannot_rewrite_the_options(self):
 		poll = self.poll()
 

@@ -2,6 +2,7 @@
 # See license.txt
 
 import json
+from unittest.mock import patch
 
 import frappe
 
@@ -10,6 +11,7 @@ from gameplan.gameplan.doctype.gp_user_profile.gp_user_profile import (
 	get_bento_cards,
 	get_list,
 	get_my_bento_cards,
+	get_session_user_profile,
 	has_permission,
 	reset_my_bento_cards,
 	save_my_bento_cards,
@@ -126,6 +128,17 @@ class TestProfiles(GameplanTestCase):
 		profile.bio = "hello, I am Alice"
 		profile.save()
 		self.assertEqual(get_profile(self.alice.name).bio, "hello, I am Alice")
+
+	def test_first_profile_lookup_creates_the_profile_without_a_not_found_message(self):
+		frappe.db.delete("GP User Profile", {"user": self.alice.name})
+		frappe.clear_messages()
+
+		with self.as_user(self.alice), patch("frappe.db.commit"):
+			profile = get_session_user_profile()
+
+		self.assertEqual(profile.user, self.alice.name)
+		self.assertTrue(frappe.db.exists("GP User Profile", {"user": self.alice.name}))
+		self.assertEqual(frappe.get_message_log(), [])
 
 	def test_has_permission_accepts_docname_string(self):
 		alice_profile = get_profile(self.alice.name)

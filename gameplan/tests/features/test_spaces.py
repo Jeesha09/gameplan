@@ -213,7 +213,7 @@ class TestSpaceCommunityMove(GameplanTestCase):
 
 
 class TestSpaceContentCounts(GameplanTestCase):
-	"""A Space's discussion and task counts follow its content when that content is deleted."""
+	"""A Space's discussion and task counts follow its content when that content is deleted or moved."""
 
 	def setUp(self):
 		super().setUp()
@@ -239,6 +239,27 @@ class TestSpaceContentCounts(GameplanTestCase):
 		frappe.delete_doc("GP Task", task.name)
 
 		self.assertEqual(self._count("tasks_count"), 1)
+
+	def test_moving_a_task_moves_it_between_the_task_counts(self):
+		other_space = create_space("Other Counted Space", create_community("Other Counted Community"))
+		task = create_task("Moved Task", self.space)
+		create_task("Kept Task", self.space)
+
+		task.project = str(other_space.name)
+		task.save()
+
+		self.assertEqual(self._count("tasks_count"), 1)
+		self.assertEqual(frappe.db.get_value("GP Project", other_space.name, "tasks_count"), 1)
+
+	def test_moving_a_discussion_moves_it_between_the_discussion_counts(self):
+		other_space = create_space("Other Counted Space", create_community("Other Counted Community"))
+		discussion = create_discussion("Moved Discussion", self.space)
+		create_discussion("Kept Discussion", self.space)
+
+		frappe.get_doc("GP Discussion", discussion.name).move_to_project(str(other_space.name))
+
+		self.assertEqual(self._count("discussions_count"), 1)
+		self.assertEqual(frappe.db.get_value("GP Project", other_space.name, "discussions_count"), 1)
 
 
 class TestSpaceCommunityMoveAccess(GameplanTestCase):
