@@ -173,10 +173,7 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 		if not self.discussion or self.comment or self.opening_post:
 			return
 		discussion = frappe.get_doc("GP Discussion", self.discussion)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta()
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 

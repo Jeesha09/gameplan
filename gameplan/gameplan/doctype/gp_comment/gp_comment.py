@@ -67,10 +67,7 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 		if self.reference_doctype != "GP Discussion":
 			return
 		discussion = frappe.get_doc("GP Discussion", self.reference_name)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta()
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 
