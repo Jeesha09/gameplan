@@ -7,6 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import cstr
 
+from gameplan.gameplan.doctype.gp_draft.gp_draft import finish_draft
 from gameplan.gameplan.doctype.gp_unread_record.gp_unread_record import GPUnreadRecord
 from gameplan.mixins.archivable import check_if_space_is_archived
 from gameplan.mixins.attachments import HasAttachments
@@ -15,8 +16,10 @@ from gameplan.mixins.reactions import HasReactions
 from gameplan.mixins.tags import HasTags
 from gameplan.permissions import comment_query_conditions, content_has_permission
 from gameplan.poll_blocks import has_a_poll_that_stays, insert_poll, sync_poll_block
+from gameplan.public_payload import for_viewer
 from gameplan.utils import get_document_revisions, remove_empty_trailing_paragraphs
 from gameplan.utils.document import with_stored_document
+from gameplan.visibility import is_anonymous_eligible_discussion, require_admin_to_publish
 
 
 class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
@@ -25,6 +28,9 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 	mentions_field = "content"
 	tags_field = "content"
 	attachments_field = "content"
+
+	def as_dict(self, *args, **kwargs):
+		return for_viewer(self.doctype, super().as_dict(*args, **kwargs))
 
 	def before_insert(self):
 		if self.reference_doctype not in ["GP Discussion"]:
@@ -56,21 +62,18 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 			# — reorder that list and the row survives to trip the parent's link check,
 			# which is exactly how GP Poll broke. Do not rely on the ordering.
 			return
-		self.update_discussion_meta()
+		self.update_discussion_meta(update_modified=True)
 		self.update_task_meta()
 
 	def before_save(self):
 		self.set_edited_at()
 		self.update_tags()
 
-	def update_discussion_meta(self):
+	def update_discussion_meta(self, update_modified=False):
 		if self.reference_doctype != "GP Discussion":
 			return
 		discussion = frappe.get_doc("GP Discussion", self.reference_name)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta(update_modified=update_modified)
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 
@@ -79,7 +82,21 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 			return
 		frappe.get_doc("GP Task", self.reference_name).update_comments_count()
 
+	def before_rename(self, old, new, merge=False):
+		frappe.throw(_("Replies cannot be renamed or merged."), frappe.PermissionError)
+
 	def validate(self):
+		before = self.get_doc_before_save()
+		if before and (
+			self.has_value_changed("reference_name") or self.has_value_changed("reference_doctype")
+		):
+			require_admin_to_publish(
+				before.reference_doctype == "GP Discussion"
+				and is_anonymous_eligible_discussion(before.reference_name),
+				self.reference_doctype == "GP Discussion"
+				and is_anonymous_eligible_discussion(self.reference_name),
+			)
+
 		# Gate the content itself, not every save, as discussions do: they only guard
 		# `before_insert`.
 		if self.is_new():
@@ -87,6 +104,7 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 		elif self.has_value_changed("content"):
 			check_if_space_is_archived(self, action="edit", content_type="comments")
 		self.sanitize_content()
+		self.store_mentions_as_user_ids()
 		self.keep_poll_with_its_discussion()
 		self.clear_highlight_when_new_or_moved()
 
@@ -135,6 +153,7 @@ class GPComment(HasAttachments, HasMentions, HasReactions, HasTags, Document):
 		self.notify_mentions()
 		self.attach_files_in_content()
 		self.sync_poll()
+		finish_draft(self)
 
 	def sync_poll(self):
 		if self.reference_doctype != "GP Discussion" or not self.has_value_changed("content"):

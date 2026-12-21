@@ -16,7 +16,9 @@ from gameplan.permissions import (
 	content_has_permission,
 	poll_query_conditions,
 )
+from gameplan.public_payload import for_viewer
 from gameplan.utils.document import with_stored_document
+from gameplan.visibility import is_anonymous_eligible_discussion, require_admin_to_publish
 
 from .gp_poll_attributes import GPPollAttributes
 
@@ -62,6 +64,9 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 	"""
 
 	on_delete_set_null = ["GP Discussion", "GP Notification"]
+
+	def as_dict(self, *args, **kwargs):
+		return for_viewer(self.doctype, super().as_dict(*args, **kwargs))
 
 	def before_insert(self):
 		self.check_if_discussion_is_closed()
@@ -115,9 +120,18 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 		if frappe.db.exists("GP Poll", {"discussion": self.discussion, "opening_post": 1}):
 			frappe.throw(_("A discussion's opening post can only have one poll"))
 
+	def before_rename(self, old, new, merge=False):
+		frappe.throw(_("Polls cannot be renamed or merged."), frappe.PermissionError)
+
 	def validate(self):
 		self.check_comment_unchanged()
 		self.check_results_unchanged()
+		before = self.get_doc_before_save()
+		if before and self.has_value_changed("discussion"):
+			require_admin_to_publish(
+				is_anonymous_eligible_discussion(before.discussion),
+				is_anonymous_eligible_discussion(self.discussion),
+			)
 		self.total_votes = len(self.votes)
 
 	def check_comment_unchanged(self):
@@ -166,17 +180,14 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 			# Discussion Visit row — the cascade sweeps those *before* it reaches the
 			# polls, so the new row survives and trips the parent's link check.
 			return
-		self.update_discussion_meta()
+		self.update_discussion_meta(update_modified=True)
 
-	def update_discussion_meta(self):
+	def update_discussion_meta(self, update_modified=False):
 		# Only a poll posted on its own is a post in the thread.
 		if not self.discussion or self.comment or self.opening_post:
 			return
 		discussion = frappe.get_doc("GP Discussion", self.discussion)
-		discussion.update_last_post()
-		discussion.update_post_count()
-		discussion.update_participants_count()
-		discussion.save(ignore_permissions=True)
+		discussion.refresh_thread_meta(update_modified=update_modified)
 		# track_visit reloads the stored discussion, so save the counters first.
 		discussion.track_visit()
 
