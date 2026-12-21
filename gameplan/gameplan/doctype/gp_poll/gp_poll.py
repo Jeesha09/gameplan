@@ -16,7 +16,9 @@ from gameplan.permissions import (
 	content_has_permission,
 	poll_query_conditions,
 )
+from gameplan.public_payload import for_viewer
 from gameplan.utils.document import with_stored_document
+from gameplan.visibility import is_anonymous_eligible_discussion, require_admin_to_publish
 
 from .gp_poll_attributes import GPPollAttributes
 
@@ -63,6 +65,9 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 
 	on_delete_set_null = ["GP Discussion", "GP Notification"]
 
+	def as_dict(self, *args, **kwargs):
+		return for_viewer(self.doctype, super().as_dict(*args, **kwargs))
+
 	def before_insert(self):
 		self.check_if_discussion_is_closed()
 		self.check_comment()
@@ -102,7 +107,7 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 			frappe.throw(_("A poll can only be attached to a comment in the same discussion"))
 		if comment.owner != frappe.session.user:
 			frappe.throw(_("You can only attach a poll to your own comment"), frappe.PermissionError)
-		if frappe.db.exists("GP Poll", {"comment": self.comment}):
+		if frappe.db.exists("GP Poll", {"comment": str(self.comment)}):
 			frappe.throw(_("A comment can only have one poll"))
 
 	def check_opening_post(self):
@@ -112,12 +117,21 @@ class GPPoll(HasReactions, Document, GPPollAttributes):
 			frappe.throw(_("A poll is either in a comment or in the opening post"))
 		if frappe.db.get_value("GP Discussion", self.discussion, "owner") != frappe.session.user:
 			frappe.throw(_("You can only add a poll to your own discussion"), frappe.PermissionError)
-		if frappe.db.exists("GP Poll", {"discussion": self.discussion, "opening_post": 1}):
+		if frappe.db.exists("GP Poll", {"discussion": str(self.discussion), "opening_post": 1}):
 			frappe.throw(_("A discussion's opening post can only have one poll"))
+
+	def before_rename(self, old, new, merge=False):
+		frappe.throw(_("Polls cannot be renamed or merged."), frappe.PermissionError)
 
 	def validate(self):
 		self.check_comment_unchanged()
 		self.check_results_unchanged()
+		before = self.get_doc_before_save()
+		if before and self.has_value_changed("discussion"):
+			require_admin_to_publish(
+				is_anonymous_eligible_discussion(before.discussion),
+				is_anonymous_eligible_discussion(self.discussion),
+			)
 		self.total_votes = len(self.votes)
 
 	def check_comment_unchanged(self):
